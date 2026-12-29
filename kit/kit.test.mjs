@@ -84,6 +84,18 @@ test('the list starts with what rises, and only that has a place', () => {
   assert.match(html, /id="b"[^>]*>\n<span class="n"></);
 });
 
+test('an entry can have a button, such as Play', () => {
+  const before = KIND.button;
+  try {
+    KIND.button = (e) => (e.id === 'game' ? 'Play' : '');
+    const html = page([{ ...good, id: 'game', name: 'Chess' }, { ...good, id: 'tool' }]);
+    assert.match(html, /<a class="pill go" href="https:\/\/example\.com">Play<span class="hidden"> Chess</);
+    assert.equal(html.split('class="pill go"').length, 2);
+  } finally {
+    if (before) KIND.button = before; else delete KIND.button;
+  }
+});
+
 test('nobody changed the kit here: it comes from flisk-sh/listing-template', () => {
   const kit = new URL('./', import.meta.url);
   assert.equal(fingerprint(kit), stampOf(kit), 'Change kit/ in flisk-sh/listing-template, and run there: node kit/stamp.mjs');

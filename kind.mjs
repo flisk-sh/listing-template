@@ -21,4 +21,6 @@ export const KIND = {
   fields: {},
   // What to show of them: short words become a pill, a sentence gets a line of its own
   facts: () => [],
+  // A white button on an entry, such as Play for a game. Leave it out, or answer '' for no button: the whole row is a link anyway
+  // button: (e) => (e.group === 'Games' ? 'Play' : 'Open'),
 };

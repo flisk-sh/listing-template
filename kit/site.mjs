@@ -29,7 +29,7 @@ const row = (e, i) => {
 <span class="mk" aria-hidden="true"${e.icon ? '' : ` style="background:${toneOf(e.id)}"`}>${e.icon ? `<img src="/icons/${e.icon}.svg" width="28" height="28" alt="" loading="lazy">` : esc([...e.name][0].toUpperCase())}</span>
 <div class="m"><h3><a href="${esc(e.site)}">${esc(e.name)}</a></h3>${ours ? ` ${pill('By Flisk', ' ok')}` : ''}
 <p>${esc(e.text)}</p>${facts.filter(isSentence).map((f) => `\n<p class="fact">${esc(f)}</p>`).join('')}
-<div class="tags">${[pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f))), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`].filter(Boolean).join(' ')}</div></div>
+<div class="tags">${[KIND.button?.(e) && `<a class="pill go" href="${esc(e.site)}">${esc(KIND.button(e))}<span class="hidden"> ${esc(e.name)}</span></a>`, pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f), ' keep')), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`].filter(Boolean).join(' ')}</div></div>
 ${e.week ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}">+${e.week.toLocaleString('en-US')}<small>stars this week</small></a>` : ''}
 </li>`;
 };
