@@ -1,0 +1,151 @@
+// Makes the website in dist/ from the list: bun kit/site.mjs. Static files only, so a visit costs no Worker request.
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { KIND } from '../kind.mjs';
+import { ADD_URL, groupsOf, readEntries } from './list.mjs';
+import { LISTS, otherLists } from './lists.mjs';
+import { loadCatalog, withNumbers } from './ranker.mjs';
+
+const ICONS = 'https://raw.githubusercontent.com/flisk-sh/flisk-emoji/main/apps/small/';
+const HOST = KIND.site.replace('https://', '');
+const REPO = `https://github.com/${KIND.repo}`;
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const aboutOf = (n) => `${KIND.headline} ${KIND.lede} ${n} to choose from, with the GitHub stars each one gained this week.`;
+
+const TONES = ['#1D4ED8', '#7C3AED', '#B45309', '#0F766E', '#BE185D', '#334155'];
+const toneOf = (id) => TONES[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % TONES.length];
+const short = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}k` : String(n));
+const isSentence = (f) => /[.?!]$/.test(f);
+const pill = (words, more = '') => `<span class="pill${more}">${words}</span>`;
+
+/** Most stars this week first, then A to Z. Only an entry that gained stars has a place. */
+export const ranked = (entries) => [...entries].sort((a, b) => (b.week || 0) - (a.week || 0) || a.name.localeCompare(b.name, 'en'));
+
+const row = (e, i) => {
+  const facts = KIND.facts(e);
+  const ours = KIND.groups.find((g) => g.title === e.group)?.by === 'flisk';
+  return `<li class="row" id="${e.id}" data-group="${esc(e.group)}" data-name="${esc(e.name.toLowerCase())}" data-search="${esc([e.name, e.text, e.group, ...facts].join(' ').toLowerCase())}">
+<span class="n">${e.week ? i + 1 : ''}</span>
+<span class="mk" aria-hidden="true"${e.icon ? '' : ` style="background:${toneOf(e.id)}"`}>${e.icon ? `<img src="/icons/${e.icon}.svg" width="28" height="28" alt="" loading="lazy">` : esc([...e.name][0].toUpperCase())}</span>
+<div class="m"><h3><a href="${esc(e.site)}">${esc(e.name)}</a></h3>${ours ? ` ${pill('By Flisk', ' ok')}` : ''}
+<p>${esc(e.text)}</p>${facts.filter(isSentence).map((f) => `\n<p class="fact">${esc(f)}</p>`).join('')}
+<div class="tags">${[KIND.button?.(e) && `<a class="pill go" href="${esc(e.site)}">${esc(KIND.button(e))}<span class="hidden"> ${esc(e.name)}</span></a>`, pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f), ' keep')), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`].filter(Boolean).join(' ')}</div></div>
+${e.week ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}">+${e.week.toLocaleString('en-US')}<small>stars this week</small></a>` : ''}
+</li>`;
+};
+
+const menu = `<nav aria-label="Lists"><a class="l" href="/">${esc(KIND.name)}</a><div class="nav-links">${LISTS.map((l) => (l.id === KIND.id ? `<a href="/" aria-current="page">${l.name}</a>` : `<a href="${l.site}">${l.name}</a>`)).join('')}<a href="https://ranker.flisk.si">Ranker</a></div><button type="button" class="theme" id="theme" aria-label="Light colours" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><a class="cta" href="${esc(ADD_URL)}">Add yours</a></nav>`;
+
+function shell({ title, about, path = '/', index = true, body, facts = '' }) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000">
+<title>${esc(title)}</title>
+<meta name="description" content="${esc(about)}">${index ? `\n<link rel="canonical" href="${KIND.site}${path}">` : '\n<meta name="robots" content="noindex">'}
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(KIND.title)}">
+<meta property="og:description" content="${esc(about)}">
+<meta property="og:url" content="${KIND.site}${path}">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/look.css" data-flisk-bar-font>${facts}
+<script defer data-domain="${HOST}" src="https://analytics.flisk.si/a.js"></script>
+<script src="https://flisk.si/assets/bar.js" data-product="${esc(KIND.title)}" data-icon="/icon.svg" data-text="${esc(`${KIND.headline} ${KIND.lede}`)}" defer></script>
+<script src="https://flisk.si/assets/footer.js" defer></script>
+<script src="/look.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="w">
+${menu}
+<main id="main" tabindex="-1">
+${body}
+</main>
+</div>
+</body>
+</html>
+`;
+}
+
+export function page(entries) {
+  const list = ranked(entries);
+  const groups = groupsOf(entries);
+  const facts = { '@context': 'https://schema.org', '@type': 'ItemList', name: KIND.title, numberOfItems: list.length, itemListElement: list.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: e.name, url: `${KIND.site}/#${e.id}` })) };
+  return shell({
+    title: `${KIND.title}: ${KIND.headline.replace(/\.$/, '')}`, about: aboutOf(entries.length),
+    facts: `\n<script type="application/ld+json">${JSON.stringify(facts).replace(/</g, '\\u003c')}</script>`,
+    body: `<header class="hero"><div class="t"><p class="lbl">${esc(KIND.title)} &middot; ${entries.length} ${KIND.id}</p>
+<h1>${esc(KIND.headline)}</h1>
+<p class="sub">${esc(KIND.lede)}</p>
+<form class="srch" role="search"><label class="hidden" for="q">Search the list</label><input id="q" type="search" autofocus placeholder="Search ${entries.length} ${KIND.id}" autocomplete="off"></form></div>
+<canvas id="globe" width="220" height="220" aria-hidden="true"></canvas></header>
+<div class="cols"><section class="a" aria-label="The list">
+<div class="bar" id="bar" hidden><div class="pills" role="group" aria-label="Show"><button type="button" class="pill" data-show="" aria-pressed="true">All</button>${groups.map((g) => `<button type="button" class="pill" data-show="${esc(g.title)}" data-about="${esc(g.about ?? '')}" aria-pressed="false">${esc(g.title)}</button>`).join('')}</div>
+<div class="pills" role="group" aria-label="Order"><button type="button" class="pill" data-order="rising" aria-pressed="true">Rising</button><button type="button" class="pill" data-order="name" aria-pressed="false">A to Z</button></div></div>
+<p id="count" role="status" class="note"></p>
+<ol class="rows" id="rows">
+${list.map(row).join('\n')}
+</ol></section>
+<aside class="b" aria-label="About this list">
+<section class="box"><h2 class="lbl">Add yours</h2><p>One small file on GitHub, and nothing to install. After we merge it, it is on this page.</p>
+<p class="acts"><a class="btn p" href="${esc(ADD_URL)}">Add your ${KIND.one}</a> <a class="btn" href="${REPO}/blob/main/CONTRIBUTING.md">What we accept</a></p></section>
+<section class="box blue"><h2 class="lbl">More lists</h2><ul>${otherLists.map((l) => `<li><a href="${l.site}">${l.name}</a> ${l.what}</li>`).join('')}</ul></section>
+<section class="box"><h2 class="lbl">About this list</h2><p>${esc(KIND.about)}</p><p>${esc(KIND.care)}</p>
+<p class="note">Stars are counted by <a href="https://ranker.flisk.si/">Flisk Ranker</a>, and read once a day here. The same list for a program: <a href="/${KIND.id}.json">${KIND.id}.json</a>. The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com), which receives your IP address.</p></section>
+</aside></div>`,
+  });
+}
+
+export const llms = (entries) => `# ${KIND.title}
+
+> ${aboutOf(entries.length)}
+
+${KIND.about} The whole list as JSON: ${KIND.site}/${KIND.id}.json
+
+${groupsOf(entries).map((g) => `## ${g.title}\n\n${g.items.map((e) => `- [${e.name}](${e.site}): ${e.text}`).join('\n')}`).join('\n\n')}
+
+## Links
+
+- Source: ${REPO}
+- All Flisk products: https://flisk.si
+`;
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const here = (p) => new URL(p, import.meta.url);
+  const entries = withNumbers(readEntries(), await loadCatalog());
+  rmSync(here('../dist'), { recursive: true, force: true });
+  mkdirSync(here('../dist/icons'), { recursive: true });
+  cpSync(here('site'), here('../dist'), { recursive: true });
+  if (existsSync(here('../site'))) cpSync(here('../site'), here('../dist'), { recursive: true }); // files that only this list has
+  const write = (name, body) => writeFileSync(here(`../dist/${name}`), body);
+  const icon = async (n) => {
+    const res = await fetch(`${ICONS}${n}.svg`, { signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) throw new Error(`the icon ${n}: GitHub answered ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  };
+  await Promise.all([...new Set(entries.flatMap((e) => e.icon ?? []))].map(async (n) => write(`icons/${n}.svg`, await icon(n))));
+  write('icon.svg', await icon(KIND.icon));
+  write('index.html', page(entries));
+  write('404.html', shell({ title: `Page not found: ${KIND.title}`, about: 'There is no page at this address.', index: false, body: '<header class="hero"><div class="t"><h1>No page here</h1><p class="sub">The address may be old or mistyped.</p><p class="acts"><a class="btn p" href="/">See the list</a></p></div></header>' }));
+  write('llms.txt', llms(entries));
+  write(`${KIND.id}.json`, JSON.stringify({ [KIND.id]: entries }, null, 1));
+  write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${KIND.site}/sitemap.xml\n`);
+  write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${KIND.site}/</loc></url></urlset>\n`);
+  write('_headers', `/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://flisk.si https://analytics.flisk.si; connect-src https://analytics.flisk.si; style-src 'self' 'unsafe-inline' https://flisk.si; font-src 'self' https://raw.githubusercontent.com; img-src 'self' https://flisk.si; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://analytics.flisk.si
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/${KIND.id}.json
+  Access-Control-Allow-Origin: *
+`);
+  console.log(`dist/: ${entries.length} entries`);
+}
