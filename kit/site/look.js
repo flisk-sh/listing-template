@@ -1,3 +1,17 @@
+// The light and dark switch. theme.js has set the choice before the page was drawn.
+const theme = document.getElementById('theme');
+if (theme) {
+  const root = document.documentElement;
+  const say = () => theme.setAttribute('aria-pressed', String(root.dataset.theme === 'light'));
+  theme.hidden = false;
+  theme.addEventListener('click', () => {
+    if (root.dataset.theme === 'light') delete root.dataset.theme; else root.dataset.theme = 'light';
+    try { localStorage.setItem('theme', root.dataset.theme ?? 'dark'); } catch { /* storage is off: it holds for this page */ }
+    say();
+  });
+  say();
+}
+
 // Search, filters, order and the globe. Without JavaScript the page shows the whole list.
 const q = document.getElementById('q');
 if (q) {
@@ -58,9 +72,10 @@ if (globe && globe.clientWidth) {
   const draw = (t) => {
     const cos = Math.cos(t / 6000);
     const sin = Math.sin(t / 6000);
+    const light = document.documentElement.dataset.theme === 'light';
     x.clearRect(0, 0, size, size);
     for (const [a, b, c] of points) {
-      x.fillStyle = `rgba(125,167,255,${.15 + .55 * (a * sin + c * cos + 1) / 2})`;
+      x.fillStyle = `rgba(${light ? '40,90,200' : '125,167,255'},${.15 + .55 * (a * sin + c * cos + 1) / 2})`;
       x.fillRect(mid + (a * cos - c * sin) * r, mid - b * r, d * 1.4, d * 1.4);
     }
     for (const [a, b, c, lo] of pins) {

@@ -34,7 +34,7 @@ ${e.week ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}">+${e.week.to
 </li>`;
 };
 
-const menu = `<nav aria-label="Lists"><a class="l" href="/">${esc(KIND.name)}</a><div class="nav-links">${LISTS.map((l) => (l.id === KIND.id ? `<a href="/" aria-current="page">${l.name}</a>` : `<a href="${l.site}">${l.name}</a>`)).join('')}<a href="https://ranker.flisk.si">Ranker</a></div><a class="cta" href="${esc(ADD_URL)}">Add yours</a></nav>`;
+const menu = `<nav aria-label="Lists"><a class="l" href="/">${esc(KIND.name)}</a><div class="nav-links">${LISTS.map((l) => (l.id === KIND.id ? `<a href="/" aria-current="page">${l.name}</a>` : `<a href="${l.site}">${l.name}</a>`)).join('')}<a href="https://ranker.flisk.si">Ranker</a></div><button type="button" class="theme" id="theme" aria-label="Light colours" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><a class="cta" href="${esc(ADD_URL)}">Add yours</a></nav>`;
 
 function shell({ title, about, path = '/', index = true, body, facts = '' }) {
   return `<!doctype html>
@@ -51,6 +51,7 @@ function shell({ title, about, path = '/', index = true, body, facts = '' }) {
 <meta property="og:url" content="${KIND.site}${path}">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
+<script src="/theme.js"></script>
 <link rel="stylesheet" href="/look.css" data-flisk-bar-font>${facts}
 <script defer data-domain="${HOST}" src="https://analytics.flisk.si/a.js"></script>
 <script src="https://flisk.si/assets/bar.js" data-product="${esc(KIND.title)}" data-icon="/icon.svg" data-text="${esc(`${KIND.headline} ${KIND.lede}`)}" defer></script>
