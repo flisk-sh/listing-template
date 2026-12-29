@@ -81,7 +81,7 @@ export function page(entries) {
     body: `<header class="hero"><div class="t"><p class="lbl">${esc(KIND.title)} &middot; ${entries.length} ${KIND.id}</p>
 <h1>${esc(KIND.headline)}</h1>
 <p class="sub">${esc(KIND.lede)}</p>
-<form class="srch" role="search"><label class="hidden" for="q">Search the list</label><input id="q" type="search" placeholder="Search ${entries.length} ${KIND.id}" autocomplete="off"></form></div>
+<form class="srch" role="search"><label class="hidden" for="q">Search the list</label><input id="q" type="search" autofocus placeholder="Search ${entries.length} ${KIND.id}" autocomplete="off"></form></div>
 <canvas id="globe" width="220" height="220" aria-hidden="true"></canvas></header>
 <div class="cols"><section class="a" aria-label="The list">
 <div class="bar" id="bar" hidden><div class="pills" role="group" aria-label="Show"><button type="button" class="pill" data-show="" aria-pressed="true">All</button>${groups.map((g) => `<button type="button" class="pill" data-show="${esc(g.title)}" data-about="${esc(g.about ?? '')}" aria-pressed="false">${esc(g.title)}</button>`).join('')}</div>

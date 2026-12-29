@@ -96,6 +96,12 @@ test('an entry can have a button, such as Play', () => {
   }
 });
 
+test('the search box has the cursor when the page opens, and nothing else does', () => {
+  const html = page([]);
+  assert.equal(html.match(/<[^>]*\sautofocus[\s>]/g)?.length, 1);
+  assert.match(html, /<input id="q" type="search" autofocus /);
+});
+
 test('nobody changed the kit here: it comes from flisk-sh/listing-template', () => {
   const kit = new URL('./', import.meta.url);
   assert.equal(fingerprint(kit), stampOf(kit), 'Change kit/ in flisk-sh/listing-template, and run there: node kit/stamp.mjs');
