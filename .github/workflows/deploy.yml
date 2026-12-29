@@ -15,7 +15,7 @@ permissions:
 jobs:
   deploy:
     if: github.repository != 'flisk-sh/listing-template' # the template itself has no site
-    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@009ab69a88ad0aec6119a36f9c5853db7fd47811 # main
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@50775208d6ac4ab09ed224631698e7f0457a0913 # main
     with:
       url: https://list.example.com
       checks: |
