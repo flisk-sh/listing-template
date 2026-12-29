@@ -10,7 +10,7 @@ const ICONS = 'https://raw.githubusercontent.com/flisk-sh/flisk-emoji/main/apps/
 const HOST = KIND.site.replace('https://', '');
 const REPO = `https://github.com/${KIND.repo}`;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const aboutOf = (n) => `${KIND.lede} ${n} to choose from, with the GitHub stars each one gained this week.`;
+const aboutOf = (n) => `${KIND.headline} ${KIND.lede} ${n} to choose from, with the GitHub stars each one gained this week.`;
 
 const TONES = ['#1D4ED8', '#7C3AED', '#B45309', '#0F766E', '#BE185D', '#334155'];
 const toneOf = (id) => TONES[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % TONES.length];
@@ -53,7 +53,7 @@ function shell({ title, about, path = '/', index = true, body, facts = '' }) {
 <link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">
 <link rel="stylesheet" href="/look.css" data-flisk-bar-font>${facts}
 <script defer data-domain="${HOST}" src="https://analytics.flisk.si/a.js"></script>
-<script src="https://flisk.si/assets/bar.js" data-product="${esc(KIND.title)}" data-icon="/icon.svg" data-text="${esc(KIND.lede)}" defer></script>
+<script src="https://flisk.si/assets/bar.js" data-product="${esc(KIND.title)}" data-icon="/icon.svg" data-text="${esc(`${KIND.headline} ${KIND.lede}`)}" defer></script>
 <script src="https://flisk.si/assets/footer.js" defer></script>
 <script src="/look.js" defer></script>
 </head>
@@ -75,7 +75,7 @@ export function page(entries) {
   const groups = groupsOf(entries);
   const facts = { '@context': 'https://schema.org', '@type': 'ItemList', name: KIND.title, numberOfItems: list.length, itemListElement: list.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: e.name, url: `${KIND.site}/#${e.id}` })) };
   return shell({
-    title: `${KIND.title}: ${KIND.lede.split('. ')[0].replace(/\.$/, '')}`, about: aboutOf(entries.length),
+    title: `${KIND.title}: ${KIND.headline.replace(/\.$/, '')}`, about: aboutOf(entries.length),
     facts: `\n<script type="application/ld+json">${JSON.stringify(facts).replace(/</g, '\\u003c')}</script>`,
     body: `<header class="hero"><div class="t"><p class="lbl">${esc(KIND.title)} &middot; ${entries.length} ${KIND.id}</p>
 <h1>${esc(KIND.headline)}</h1>

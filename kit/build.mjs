@@ -43,7 +43,7 @@ export function render(entries) {
 
 # ${KIND.title}
 
-**${KIND.lede}**
+**${KIND.headline} ${KIND.lede}**
 
 ${ours} by [Flisk](https://flisk.si)${others ? `, then ${others} from other people` : ''}.
 
