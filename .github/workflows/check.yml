@@ -1,0 +1,48 @@
+name: check
+# Pull requests: are the files in the list right? Main: write README.md. Once a day: again, for what Ranker follows or blocks since.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: node kit/build.mjs --check
+      - run: node --test
+
+  readme:
+    if: github.event_name != 'pull_request' && github.repository != 'flisk-sh/listing-template' # the README of the template is written by hand
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # commits README.md
+    concurrency:
+      group: readme
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+      - run: node kit/build.mjs
+      - name: Commit README.md when it changed
+        run: |
+          git diff --quiet -- README.md && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: README.md from the list" -- README.md
+          git push

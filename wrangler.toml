@@ -1,0 +1,14 @@
+# list.example.com: static files that kit/site.mjs makes from the list. There is no Worker script, so a visit costs no Worker request.
+# A merge to main deploys it (.github/workflows/deploy.yml). Cloudflare makes the DNS record of the custom domain.
+name = "flisk-lists-site"
+compatibility_date = "2026-11-09"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "list.example.com", custom_domain = true }]
+
+[build]
+command = "bun kit/site.mjs"
+
+[assets]
+directory = "./dist"
+not_found_handling = "404-page"

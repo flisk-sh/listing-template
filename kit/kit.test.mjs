@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { md, render } from './build.mjs';
+import { KIND } from '../kind.mjs';
+import { ADD_URL, FOLDER, problemsOf, readEntries } from './list.mjs';
+import { loadCatalog, readCatalog, withNumbers } from './ranker.mjs';
+import { llms, page, ranked } from './site.mjs';
+import { fingerprint, stampOf } from './stamp.mjs';
+
+const good = { name: 'Good', text: 'It does one thing.', site: 'https://example.com', repo: 'me/good', group: KIND.groups.at(-1).title, ...KIND.example };
+const NOW = Date.parse('2026-12-29T12:00:00Z');
+const catalog = (items, updated = '2026-12-29T10:00:00Z') => readCatalog({ version: 1, updated, items }, NOW);
+
+test('every file in the list is right', () => {
+  assert.equal(readEntries().length, readdirSync(new URL(`../${FOLDER}`, import.meta.url)).length);
+});
+
+test('the example behind "Add yours" passes our own check', () => {
+  const u = new URL(ADD_URL);
+  assert.deepEqual(problemsOf(`my-${KIND.one}`, JSON.parse(u.searchParams.get('value'))), []);
+  assert.equal(u.searchParams.get('filename'), `${FOLDER}my-${KIND.one}.json`);
+});
+
+test('a wrong file is refused', () => {
+  assert.deepEqual(problemsOf('good', good), []);
+  const wrong = [
+    { name: '' }, { name: 'a\nb' }, { text: 'No full stop' }, { text: `${'x'.repeat(140)}.` }, { site: 'http://example.com' }, { site: 'javascript:alert(1)' },
+    { site: 'https://example.com/?q=1' }, { site: 'https://example.com/"onclick' }, { repo: 'https://github.com/me/good' }, { repo: '../x' }, { repo: 1 }, { group: 'Mine' }, { icon: 'flisk' }, { extra: 1 },
+  ];
+  for (const w of wrong) assert.notDeepEqual(problemsOf('good', { ...good, ...w }), [], JSON.stringify(w));
+  for (const id of ['../x', 'A', 'a b', '-a']) assert.notDeepEqual(problemsOf(id, good), [], id);
+  for (const e of [null, [], 'x']) assert.equal(problemsOf('good', e).length, 1);
+});
+
+test('numbers come from Ranker, and what it blocks is left out', () => {
+  const by = catalog([
+    { repo: 'Me/Good', state: 'listed', stars: 10, gain_week: 3, page: 'https://ranker.flisk.si/p/me-good' },
+    { repo: 'me/bad', state: 'blocked', stars: 10, gain_week: 3, page: 'https://ranker.flisk.si/p/me-bad' },
+  ]);
+  const shown = withNumbers([{ ...good, id: 'good' }, { ...good, id: 'bad', repo: 'me/bad' }, { ...good, id: 'new', repo: 'me/new' }], by);
+  assert.deepEqual(shown.map((e) => [e.id, e.week]), [['good', 3], ['new', undefined]]);
+});
+
+test('an old catalog still blocks, but gives no numbers', () => {
+  const by = catalog([{ repo: 'me/good', state: 'listed', stars: 10, gain_week: 3 }, { repo: 'me/bad', state: 'blocked' }], '2026-12-20T10:00:00Z');
+  assert.equal(by.get('me/good').week, 0);
+  assert.equal(by.get('me/bad').blocked, true);
+  assert.throws(() => readCatalog({ version: 2 }));
+});
+
+test('words from a file cannot become markup', () => {
+  const evil = { ...good, id: 'evil', name: '<b>[x](y)', text: '"><img src=x> `a` | b.' };
+  assert.doesNotMatch(md(evil.name + evil.text), /[<[\]`|]/);
+  assert.doesNotMatch(render([evil]), /<img src=x>/);
+  assert.doesNotMatch(page([evil]), /<img src=x>|<b>\[/);
+});
+
+test('the README, the website and llms.txt hold every entry', () => {
+  const entries = readEntries();
+  const all = [render(entries), page(entries), llms(entries)];
+  for (const e of entries) for (const text of all) assert.ok(text.includes(e.site), e.id);
+  for (const text of all) assert.doesNotMatch(text, /undefined|\[object/);
+});
+
+test('the site has the address of the catalog in its Cloudflare settings', () => {
+  assert.ok(readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8').includes(`pattern = "${KIND.site.replace('https://', '')}"`));
+});
+
+test('the numbers are read from the Ranker repository on GitHub, and a failed read is an error', async () => {
+  const asked = [];
+  const answer = (ok, status) => async (url) => { asked.push(url); return { ok, status, json: async () => ({ version: 1, updated: new Date().toISOString(), items: [{ repo: 'Me/Good', page: 'https://ranker.flisk.si/p/me-good', stars: 5 }] }) }; };
+  assert.equal((await loadCatalog(answer(true, 200))).get('me/good').stars, 5);
+  // Not ranker.flisk.si: it answers 403 to a GitHub runner.
+  assert.deepEqual(asked, ['https://raw.githubusercontent.com/flisk-sh/awesome-github-repos/catalog/catalog.json']);
+  await assert.rejects(loadCatalog(answer(false, 404)), /answered 404/);
+});
+
+test('the list starts with what rises, and only that has a place', () => {
+  const e = (id, week) => ({ ...good, id, name: id, week, slug: id });
+  assert.deepEqual(ranked([e('b'), e('c', 5), e('a'), e('d', 9)]).map((x) => x.id), ['d', 'c', 'a', 'b']);
+  const html = page([e('b'), e('c', 5)]);
+  assert.match(html, /id="c"[^>]*>\n<span class="n">1</);
+  assert.match(html, /id="b"[^>]*>\n<span class="n"></);
+});
+
+test('nobody changed the kit here: it comes from flisk-sh/listing-template', () => {
+  const kit = new URL('./', import.meta.url);
+  assert.equal(fingerprint(kit), stampOf(kit), 'Change kit/ in flisk-sh/listing-template, and run there: node kit/stamp.mjs');
+});

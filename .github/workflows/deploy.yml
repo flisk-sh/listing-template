@@ -1,0 +1,29 @@
+name: Deploy
+# list.example.com. The steps are shared: flisk-sh/.github deploy-worker.yml. flisk-sh/secrets makes and replaces the token.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *" # the stars of the week, from Ranker
+  workflow_dispatch:
+  repository_dispatch:
+    types: [deploy-token-rotated]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.repository != 'flisk-sh/listing-template' # the template itself has no site
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@009ab69a88ad0aec6119a36f9c5853db7fd47811 # main
+    with:
+      url: https://list.example.com
+      checks: |
+        /robots.txt 200 Sitemap
+        /llms.txt 200 Ranker
+        /lists.json 200 ranker
+      database: false
+      test: node --test
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
