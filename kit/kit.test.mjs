@@ -8,6 +8,7 @@ import { loadCatalog, readCatalog, withNumbers } from './ranker.mjs';
 import { llms, page, ranked } from './site.mjs';
 import { similar } from './similar.mjs';
 import { fingerprint, stampOf } from './stamp.mjs';
+import { LISTS } from './lists.mjs';
 
 const good = { name: 'Good', text: 'It does one thing.', site: 'https://example.com', repo: 'me/good', group: KIND.groups.at(-1).title, ...KIND.example };
 const NOW = Date.parse('2026-12-29T12:00:00Z');
@@ -118,4 +119,14 @@ test('a README button for every entry with a repository, and only for those', ()
 test('nobody changed the kit here: it comes from flisk-sh/listing-template', () => {
   const kit = new URL('./', import.meta.url);
   assert.equal(fingerprint(kit), stampOf(kit), 'Change kit/ in flisk-sh/listing-template, and run there: node kit/stamp.mjs');
+});
+
+test('every list in the menu has its own id, an https address and a repository', () => {
+  assert.equal(new Set(LISTS.map((l) => l.id)).size, LISTS.length);
+  assert.ok(LISTS.some((l) => l.id === 'websites'));
+  for (const l of LISTS) {
+    assert.match(l.site, /^https:\/\/[a-z.]+\.flisk\.si$/);
+    assert.match(l.repo, /^https:\/\/github\.com\/flisk-sh\/[\w-]+$/);
+    assert.ok(l.name && l.title && l.what, l.id);
+  }
 });
