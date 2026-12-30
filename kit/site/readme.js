@@ -1,6 +1,7 @@
 // The README button of a row (docs/adr/0002): asks GitHub for the README as HTML and shows it over the list. Nothing is stored
 // on our side. A README is a stranger's text, so it goes into a frame that cannot run scripts or send forms
 // (sandbox without allow-scripts) and may load only pictures and video (its own CSP), on top of GitHub's own cleaning.
+// gel:no-site-chrome the HTML here is the inside of a frame in a box, not a page of the site
 {
   const buttons = document.querySelectorAll('button.readme');
   const full = (u, base) => {
