@@ -7,5 +7,6 @@ export const LISTS = [
   { id: 'agents', name: 'Agents', title: 'Awesome Claude Agents', site: 'https://agents.flisk.si', repo: 'https://github.com/flisk-sh/awesome-claude-agents', what: 'Workers that finish a job' },
   { id: 'servers', name: 'MCP servers', title: 'Awesome MCP Servers', site: 'https://mcps.flisk.si', repo: 'https://github.com/flisk-sh/awesome-mcp-servers', what: 'Tools that Claude can use' },
   { id: 'tools', name: 'Developer tools', title: 'DevEx Roadmap', site: 'https://roadmap.flisk.si', repo: 'https://github.com/flisk-sh/roadmap', what: 'Compare developer tools' },
+  { id: 'websites', name: 'Websites', title: 'Awesome AI Built Websites', site: 'https://websites.flisk.si', repo: 'https://github.com/flisk-sh/awesome-ai-built-websites', what: 'Live sites made with AI models, side by side' },
 ];
 export const otherLists = LISTS.filter((l) => l.id !== KIND.id);
