@@ -5,6 +5,7 @@ import { KIND } from '../kind.mjs';
 import { ADD_URL, groupsOf, readEntries } from './list.mjs';
 import { LISTS, otherLists } from './lists.mjs';
 import { loadCatalog, withNumbers } from './ranker.mjs';
+import { similar } from './similar.mjs';
 
 const ICONS = 'https://raw.githubusercontent.com/flisk-sh/flisk-emoji/main/apps/small/';
 const HOST = KIND.site.replace('https://', '');
@@ -21,7 +22,10 @@ const pill = (words, more = '') => `<span class="pill${more}">${words}</span>`;
 /** Most stars this week first, then A to Z. Only an entry that gained stars has a place. */
 export const ranked = (entries) => [...entries].sort((a, b) => (b.week || 0) - (a.week || 0) || a.name.localeCompare(b.name, 'en'));
 
-const row = (e, i) => {
+// Shown by look.css while the pointer or the keyboard rests on the row.
+const beside = (others) => (others.length ? `\n<div class="sim"><p class="lbl">Similar</p>${others.map((o) => `<a href="${esc(o.site)}"><span><b>${esc(o.name)}</b>${o.stars ? `<small>&#9733; ${short(o.stars)}</small>` : ''}</span><span>${esc(o.text)}</span></a>`).join('')}</div>` : '');
+
+const row = (e, i, others) => {
   const facts = KIND.facts(e);
   const ours = KIND.groups.find((g) => g.title === e.group)?.by === 'flisk';
   return `<li class="row" id="${e.id}" data-group="${esc(e.group)}" data-name="${esc(e.name.toLowerCase())}" data-search="${esc([e.name, e.text, e.group, ...facts].join(' ').toLowerCase())}">
@@ -29,8 +33,8 @@ const row = (e, i) => {
 <span class="mk" aria-hidden="true"${e.icon ? '' : ` style="background:${toneOf(e.id)}"`}>${e.icon ? `<img src="/icons/${e.icon}.svg" width="28" height="28" alt="" loading="lazy">` : esc([...e.name][0].toUpperCase())}</span>
 <div class="m"><h3><a href="${esc(e.site)}">${esc(e.name)}</a></h3>${ours ? ` ${pill('By Flisk', ' ok')}` : ''}
 <p>${esc(e.text)}</p>${facts.filter(isSentence).map((f) => `\n<p class="fact">${esc(f)}</p>`).join('')}
-<div class="tags">${[KIND.button?.(e) && `<a class="pill go" href="${esc(e.site)}">${esc(KIND.button(e))}<span class="hidden"> ${esc(e.name)}</span></a>`, pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f), ' keep')), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`].filter(Boolean).join(' ')}</div></div>
-${e.week ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}">+${e.week.toLocaleString('en-US')}<small>stars this week</small></a>` : ''}
+<div class="tags">${[KIND.button?.(e) && `<a class="pill go" href="${esc(e.site)}">${esc(KIND.button(e))}<span class="hidden"> ${esc(e.name)}</span></a>`, pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f), ' keep')), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`, e.repo && `<button type="button" class="pill readme" data-repo="${esc(e.repo)}" data-name="${esc(e.name)}" hidden>README<span class="hidden"> of ${esc(e.name)}</span></button>`].filter(Boolean).join(' ')}</div></div>
+${e.week ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}">+${e.week.toLocaleString('en-US')}<small>stars this week</small></a>` : ''}${beside(others)}
 </li>`;
 };
 
@@ -57,6 +61,7 @@ function shell({ title, about, path = '/', index = true, body, facts = '' }) {
 <script src="https://flisk.si/assets/bar.js" data-product="${esc(KIND.title)}" data-icon="/icon.svg" data-text="${esc(`${KIND.headline} ${KIND.lede}`)}" defer></script>
 <script src="https://flisk.si/assets/footer.js" defer></script>
 <script src="/look.js" defer></script>
+<script src="/readme.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -74,6 +79,7 @@ ${body}
 export function page(entries) {
   const list = ranked(entries);
   const groups = groupsOf(entries);
+  const like = similar(entries);
   const facts = { '@context': 'https://schema.org', '@type': 'ItemList', name: KIND.title, numberOfItems: list.length, itemListElement: list.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: e.name, url: `${KIND.site}/#${e.id}` })) };
   return shell({
     title: `${KIND.title}: ${KIND.headline.replace(/\.$/, '')}`, about: aboutOf(entries.length),
@@ -88,7 +94,7 @@ export function page(entries) {
 <div class="pills" role="group" aria-label="Order"><button type="button" class="pill" data-order="rising" aria-pressed="true">Rising</button><button type="button" class="pill" data-order="name" aria-pressed="false">A to Z</button></div></div>
 <p id="count" role="status" class="note"></p>
 <ol class="rows" id="rows">
-${list.map(row).join('\n')}
+${list.map((e, i) => row(e, i, like(e))).join('\n')}
 </ol></section>
 <aside class="b" aria-label="About this list">
 <section class="box"><h2 class="lbl">Add yours</h2><p>One small file on GitHub, and nothing to install. After we merge it, it is on this page.</p>
@@ -136,7 +142,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${KIND.site}/sitemap.xml\n`);
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${KIND.site}/</loc></url></urlset>\n`);
   write('_headers', `/*
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://flisk.si https://analytics.flisk.si; connect-src https://analytics.flisk.si; style-src 'self' 'unsafe-inline' https://flisk.si; font-src 'self' https://raw.githubusercontent.com; img-src 'self' https://flisk.si; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://analytics.flisk.si
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://flisk.si https://analytics.flisk.si; connect-src https://analytics.flisk.si https://api.github.com; style-src 'self' 'unsafe-inline' https://flisk.si; font-src 'self' https://raw.githubusercontent.com; img-src 'self' https: data:; media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://analytics.flisk.si
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains

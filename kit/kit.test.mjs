@@ -6,6 +6,7 @@ import { KIND } from '../kind.mjs';
 import { ADD_URL, FOLDER, problemsOf, readEntries } from './list.mjs';
 import { loadCatalog, readCatalog, withNumbers } from './ranker.mjs';
 import { llms, page, ranked } from './site.mjs';
+import { similar } from './similar.mjs';
 import { fingerprint, stampOf } from './stamp.mjs';
 
 const good = { name: 'Good', text: 'It does one thing.', site: 'https://example.com', repo: 'me/good', group: KIND.groups.at(-1).title, ...KIND.example };
@@ -100,6 +101,18 @@ test('the search box has the cursor when the page opens, and nothing else does',
   const html = page([]);
   assert.equal(html.match(/<[^>]*\sautofocus[\s>]/g)?.length, 1);
   assert.match(html, /<input id="q" type="search" autofocus /);
+});
+
+test('a row shows up to three others, the most alike first, then its own group', () => {
+  const e = (id, text, group = KIND.groups[0].title, stars = 0) => ({ ...good, id, name: id, text, group, stars });
+  const entries = [e('a', 'Edits video clips.'), e('b', 'Cuts video clips.', KIND.groups.at(-1).title), e('c', 'Sends mail.', KIND.groups[0].title, 5), e('d', 'Reads logs.'), e('f', 'Draws maps.'), e('g', 'Other thing.', KIND.groups.at(-1).title)];
+  assert.deepEqual(similar(entries)(entries[0]).map((x) => x.id), ['b', 'c', 'd']);
+  assert.deepEqual(similar([entries[0]])(entries[0]), []);
+});
+
+test('a README button for every entry with a repository, and only for those', () => {
+  const html = page([{ ...good, id: 'good' }, { ...good, id: 'none', repo: undefined, site: 'https://none.example.com' }]);
+  assert.equal(html.match(/class="pill readme"/g).length, 1);
 });
 
 test('nobody changed the kit here: it comes from flisk-sh/listing-template', () => {

@@ -22,6 +22,11 @@ if (q) {
   const press = (key, on) => { for (const b of document.querySelectorAll(`[data-${key}]`)) b.setAttribute('aria-pressed', String(b === on)); };
   let group = '';
   let about = '';
+  // The last rows open their box upwards. Which rows are last changes with every search, filter and order.
+  const ends = () => {
+    const seen = [...list.children].filter((r) => !r.hidden);
+    for (const r of rising) r.classList.toggle('up', seen.indexOf(r) >= Math.max(3, seen.length - 3));
+  };
   const show = () => {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
     let n = 0;
@@ -29,6 +34,7 @@ if (q) {
       r.hidden = !(words.every((w) => r.dataset.search.includes(w)) && (!group || r.dataset.group === group));
       if (!r.hidden) n += 1;
     }
+    ends();
     count.textContent = [about, words.length ? (n ? `${n} found.` : 'Nothing matches that. Try fewer words.') : ''].filter(Boolean).join(' ');
   };
   document.getElementById('bar').hidden = false;
@@ -39,6 +45,7 @@ if (q) {
       press('order', b);
       list.classList.toggle('byname', b.dataset.order === 'name');
       list.append(...(b.dataset.order === 'name' ? byName : rising));
+      ends();
     } else {
       press('show', b);
       group = b.dataset.show;
