@@ -91,7 +91,7 @@ test('an entry can have a button, such as Play', () => {
   try {
     KIND.button = (e) => (e.id === 'game' ? 'Play' : '');
     const html = page([{ ...good, id: 'game', name: 'Chess' }, { ...good, id: 'tool' }]);
-    assert.match(html, /<a class="pill go" href="https:\/\/example\.com">Play<span class="hidden"> Chess</);
+    assert.match(html, /<a class="pill go" href="https:\/\/example\.com" data-flisk-event="open_entry">Play<span class="hidden"> Chess</);
     assert.equal(html.split('class="pill go"').length, 2);
   } finally {
     if (before) KIND.button = before; else delete KIND.button;
