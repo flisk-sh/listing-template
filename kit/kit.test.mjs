@@ -136,3 +136,10 @@ test('a list with a kind in Ranker shows what is trending today, and another doe
   const script = readFileSync(new URL('site/rising.js', import.meta.url), 'utf8');
   assert.ok(!script.includes('innerHTML'), "other people's words go in as text");
 });
+
+test('the front page names Flisk, has a picture to share, and names the link a visitor came for', () => {
+  const html = page([{ ...good, id: 'good' }]);
+  assert.match(html, /<title>[^<]*Flisk/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/flisk\.si\/og\.png">/);
+  assert.match(html, /<h3><a href="[^"]*" data-flisk-event="open_entry">/);
+});
