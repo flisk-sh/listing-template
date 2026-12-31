@@ -62,7 +62,7 @@ function shell({ title, about, path = '/', index = true, body, facts = '' }) {
 <script src="https://flisk.si/assets/footer.js" defer></script>
 <script src="/look.js" defer></script>
 <script src="/readme.js" defer></script>
-</head>
+${KIND.rising ? `<script src="/rising.js" data-kind="${esc(KIND.rising)}" defer></script>\n` : ''}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <div class="w">
@@ -142,7 +142,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${KIND.site}/sitemap.xml\n`);
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${KIND.site}/</loc></url></urlset>\n`);
   write('_headers', `/*
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://flisk.si https://analytics.flisk.si; connect-src https://analytics.flisk.si https://api.github.com; style-src 'self' 'unsafe-inline' https://flisk.si; font-src 'self' https://raw.githubusercontent.com; img-src 'self' https: data:; media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://analytics.flisk.si
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://flisk.si https://analytics.flisk.si; connect-src https://analytics.flisk.si https://api.github.com${KIND.rising ? ' https://ranker.flisk.si' : ''}; style-src 'self' 'unsafe-inline' https://flisk.si; font-src 'self' https://raw.githubusercontent.com; img-src 'self' https: data:; media-src https:; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://analytics.flisk.si
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
