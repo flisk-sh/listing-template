@@ -132,7 +132,7 @@ test('every list in the menu has its own id, an https address and a repository',
 });
 
 test('a list with a kind in Ranker shows what is trending today, and another does not', () => {
-  assert.equal(page([good]).includes(`<script src="/rising.js" data-kind="${KIND.rising}" defer>`), Boolean(KIND.rising));
+  assert.equal(page([{ id: 'good', ...good }]).includes(`<script src="/rising.js" data-kind="${KIND.rising}" defer>`), Boolean(KIND.rising));
   const script = readFileSync(new URL('site/rising.js', import.meta.url), 'utf8');
   assert.ok(!script.includes('innerHTML'), "other people's words go in as text");
 });
