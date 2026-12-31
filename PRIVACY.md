@@ -10,3 +10,7 @@ list.example.com is a set of static files. It has no accounts, no forms that sen
 - **The entries of the list** are separate services. When you open one, its own privacy policy applies.
 
 The shared policy of all Flisk sites: https://flisk.si/privacy/
+
+## Trending today
+
+The home page asks `ranker.flisk.si` which repositories gained the most stars today, and shows their owners' pictures from `avatars.githubusercontent.com`. Both receive your IP address, as any server you load from does.
