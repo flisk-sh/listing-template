@@ -91,7 +91,7 @@ test('an entry can have a button, such as Play', () => {
   try {
     KIND.button = (e) => (e.id === 'game' ? 'Play' : '');
     const html = page([{ ...good, id: 'game', name: 'Chess' }, { ...good, id: 'tool' }]);
-    assert.match(html, /<a class="pill go" href="https:\/\/example\.com">Play<span class="hidden"> Chess</);
+    assert.match(html, /<a class="pill go" href="https:\/\/example\.com" data-flisk-event="open_entry">Play<span class="hidden"> Chess</);
     assert.equal(html.split('class="pill go"').length, 2);
   } finally {
     if (before) KIND.button = before; else delete KIND.button;
@@ -135,4 +135,11 @@ test('a list with a kind in Ranker shows what is trending today, and another doe
   assert.equal(page([{ id: 'good', ...good }]).includes(`<script src="/rising.js" data-kind="${KIND.rising}" defer>`), Boolean(KIND.rising));
   const script = readFileSync(new URL('site/rising.js', import.meta.url), 'utf8');
   assert.ok(!script.includes('innerHTML'), "other people's words go in as text");
+});
+
+test('the front page names Flisk, has a picture to share, and names the link a visitor came for', () => {
+  const html = page([{ ...good, id: 'good' }]);
+  assert.match(html, /<title>[^<]*Flisk/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/flisk\.si\/og\.png">/);
+  assert.match(html, /<h3><a href="[^"]*" data-flisk-event="open_entry">/);
 });
