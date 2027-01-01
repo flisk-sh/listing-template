@@ -29,6 +29,7 @@ h1 { margin: 6px 0 10px; font-size: clamp(30px, 3.6vw, 44px); font-weight: 450; 
 .sub { margin: 0; max-width: 680px; color: var(--soft); font-size: 18px; line-height: 1.5; }
 .lbl { margin: 0; color: var(--faint); font: 400 11px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .srch { margin-top: 14px; }
+.srch input:focus-visible { outline-offset: -2px; }
 .srch input { width: 100%; max-width: 620px; padding: 14px; color: var(--fg); background: var(--field); border: 1px solid var(--edge); border-radius: 10px; font: 16px var(--sans); }
 
 .pill { display: inline-block; padding: 4px 11px; border: 1px solid var(--edge); border-radius: 99px; background: none; color: var(--soft); font: 400 12px/1.5 var(--sans); white-space: nowrap; }
