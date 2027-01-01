@@ -12,52 +12,106 @@ if (theme) {
   say();
 }
 
-// Search, filters, order and the globe. Without JavaScript the page shows the whole list.
+// Search, filters, order and the globe. Without JavaScript the page shows the whole list, rising this week.
 const q = document.getElementById('q');
 if (q) {
   const list = document.getElementById('rows');
   const count = document.getElementById('count');
-  const rising = [...list.children];
-  const byName = [...rising].sort((a, b) => a.dataset.name.localeCompare(b.dataset.name, 'en'));
-  const press = (key, on) => { for (const b of document.querySelectorAll(`[data-${key}]`)) b.setAttribute('aria-pressed', String(b === on)); };
-  let group = '';
-  let about = '';
+  const bar = document.getElementById('bar');
+  const rows = [...list.children];
+  const lang = document.getElementById('lang');
+  const stars = document.getElementById('stars');
+  const WORDS = { day: 'today', week: 'this week', month: 'this month', year: 'this year' };
+  const START = { period: 'week', order: 'rising', group: '', verified: false, rising: false };
+  const state = { ...START };
+  const number = (r, key) => Number(r.dataset[key]) || 0;
+  const byName = (a, b) => a.dataset.name.localeCompare(b.dataset.name, 'en');
+  const BY = {
+    rising: (a, b) => number(b, state.period) - number(a, state.period) || byName(a, b),
+    stars: (a, b) => number(b, 'stars') - number(a, 'stars') || byName(a, b),
+    name: byName,
+  };
+  const press = (key, value) => { for (const b of bar.querySelectorAll(`[data-${key}]`)) b.setAttribute('aria-pressed', String(b.dataset[key] === value)); };
   // The last rows open their box upwards. Which rows are last changes with every search, filter and order.
   const ends = () => {
     const seen = [...list.children].filter((r) => !r.hidden);
-    for (const r of rising) r.classList.toggle('up', seen.indexOf(r) >= Math.max(3, seen.length - 3));
+    for (const r of rows) r.classList.toggle('up', seen.indexOf(r) >= Math.max(3, seen.length - 3));
+  };
+  // The place of a row and its number follow the period, as on ranker.flisk.si.
+  const rank = () => {
+    [...rows].sort(BY.rising).forEach((r, i) => {
+      const gain = number(r, state.period);
+      r.querySelector('.n').textContent = gain ? i + 1 : '';
+      const g = r.querySelector('.g');
+      if (!g) return;
+      g.hidden = !gain;
+      g.querySelector('b').textContent = `+${gain.toLocaleString('en-US')}`;
+      g.querySelector('small').textContent = `stars ${WORDS[state.period]}`;
+    });
+    for (const t of document.querySelectorAll('[data-total]')) t.hidden = t.dataset.total !== state.period;
+    list.classList.toggle('byname', state.order !== 'rising');
+    list.append(...[...rows].sort(BY[state.order]));
+  };
+  // The address keeps what was chosen, so that a filtered list can be shared.
+  const keep = () => {
+    const p = new URLSearchParams(location.search);
+    const now = { q: q.value.trim(), cat: state.group, period: state.period !== START.period && state.period, order: state.order !== START.order && state.order, lang: lang?.value, stars: Number(stars?.value) ? stars.value : '', verified: state.verified && '1', rising: state.rising && '1' };
+    for (const [key, value] of Object.entries(now)) if (value) p.set(key, value); else p.delete(key);
+    history.replaceState(null, '', `${location.pathname}${p.size ? `?${p}` : ''}${location.hash}`);
   };
   const show = () => {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const least = Number(stars?.value) || 0;
     let n = 0;
-    for (const r of rising) {
-      r.hidden = !(words.every((w) => r.dataset.search.includes(w)) && (!group || r.dataset.group === group));
+    for (const r of rows) {
+      r.hidden = !(words.every((w) => r.dataset.search.includes(w)) && (!state.group || r.dataset.group === state.group)
+        && (!lang?.value || r.dataset.lang === lang.value) && number(r, 'stars') >= least
+        && (!state.verified || r.dataset.verified === '1') && (!state.rising || number(r, state.period) > 0));
       if (!r.hidden) n += 1;
     }
     ends();
-    count.textContent = [about, words.length ? (n ? `${n} found.` : 'Nothing matches that. Try fewer words.') : ''].filter(Boolean).join(' ');
+    const narrowed = words.length || state.group || lang?.value || least || state.verified || state.rising;
+    const about = state.group ? bar.querySelector('[data-show][aria-pressed=true]')?.dataset.about ?? '' : '';
+    const said = !narrowed ? '' : n ? `Showing ${n} of ${rows.length}.` : 'Nothing matches that. Try fewer words or filters.';
+    count.textContent = [about, said].filter(Boolean).join(' ');
+    keep();
   };
-  document.getElementById('bar').hidden = false;
-  document.getElementById('bar').addEventListener('click', (e) => {
+  const apply = () => {
+    for (const key of ['period', 'order']) press(key, state[key]);
+    press('show', state.group);
+    for (const b of bar.querySelectorAll('[data-flag]')) b.setAttribute('aria-pressed', String(state[b.dataset.flag]));
+    rank();
+    show();
+  };
+  bar.hidden = false;
+  bar.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.order) {
-      press('order', b);
-      list.classList.toggle('byname', b.dataset.order === 'name');
-      list.append(...(b.dataset.order === 'name' ? byName : rising));
-      ends();
-    } else {
-      press('show', b);
-      group = b.dataset.show;
-      about = b.dataset.about ?? '';
-      show();
-    }
+    const { period, order, flag } = b.dataset;
+    if (b.id === 'reset') {
+      Object.assign(state, START);
+      q.value = '';
+      if (lang) lang.value = '';
+      if (stars) stars.value = '0';
+    } else if (period) state.period = period;
+    else if (order) state.order = order;
+    else if (flag) state[flag] = !state[flag];
+    else state.group = b.dataset.show;
+    apply();
   });
+  bar.addEventListener('change', show);
   q.form.addEventListener('submit', (e) => e.preventDefault());
   q.addEventListener('input', show);
-  // A search in the address: /?q=voice
-  q.value = new URLSearchParams(location.search).get('q') ?? '';
-  show();
+  // What the address asks for, such as /?q=voice&period=month. A value that the page does not offer is left out.
+  const asked = new URLSearchParams(location.search);
+  const offered = (key, value) => [...bar.querySelectorAll(`[data-${key}]`)].some((b) => b.dataset[key] === value);
+  q.value = asked.get('q') ?? '';
+  if (offered('period', asked.get('period'))) state.period = asked.get('period');
+  if (offered('order', asked.get('order'))) state.order = asked.get('order');
+  if (offered('show', asked.get('cat'))) state.group = asked.get('cat');
+  for (const flag of ['verified', 'rising']) state[flag] = asked.get(flag) === '1' && offered('flag', flag);
+  for (const [select, key] of [[lang, 'lang'], [stars, 'stars']]) if (select && [...select.options].some((o) => o.value === asked.get(key))) select.value = asked.get(key);
+  apply();
 }
 
 // The globe of Ranker. It stands still for people who ask for less motion, and stops while it is out of sight.

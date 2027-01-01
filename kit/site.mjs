@@ -22,19 +22,48 @@ const pill = (words, more = '') => `<span class="pill${more}">${words}</span>`;
 /** Most stars this week first, then A to Z. Only an entry that gained stars has a place. */
 export const ranked = (entries) => [...entries].sort((a, b) => (b.week || 0) - (a.week || 0) || a.name.localeCompare(b.name, 'en'));
 
+// The periods of ranker.flisk.si. The page opens on this week.
+const PERIODS = [['day', 'Today', 'today'], ['week', 'This week', 'this week'], ['month', 'This month', 'this month'], ['year', 'This year', 'this year']];
+const STARS = [['0', 'Stars: any'], ['1000', 'Stars: 1k+'], ['10000', 'Stars: 10k+'], ['50000', 'Stars: 50k+']];
+const num = (n) => Math.max(0, Number(n) || 0);
+const toggle = (key, words, title) => `<button type="button" class="pill tg" data-flag="${key}" title="${title}" aria-pressed="false">${words}</button>`;
+const press = (key, value, words, on, more = '') => `<button type="button" class="pill" data-${key}="${value}"${more} aria-pressed="${on}">${words}</button>`;
+
+/** The filters and the order, as on ranker.flisk.si. A control that would change nothing is left out. */
+function controls(entries, groups) {
+  const languages = [...new Set(entries.map((e) => e.language).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en'));
+  const counted = entries.some((e) => e.stars || e.day || e.week || e.month || e.year);
+  const select = (id, label, options) => `<select id="${id}" class="pill" aria-label="${label}">${options.map(([v, words]) => `<option value="${esc(v)}">${esc(words)}</option>`).join('')}</select>`;
+  return `<div class="bar" id="bar" hidden>
+${counted ? `<div class="when"><p class="lbl">Rising right now</p><div class="pills" role="group" aria-label="Period">${PERIODS.map(([id, words]) => press('period', id, words, id === 'week')).join('')}</div></div>\n` : ''}<div class="fbar">
+${languages.length > 1 ? `${select('lang', 'Language', [['', 'Language: all'], ...languages.map((l) => [l, l])])}\n` : ''}${counted ? `${select('stars', 'Minimum stars', STARS)}\n` : ''}${entries.some((e) => e.verified) ? `${toggle('verified', '&#10003; Verified', 'Only products whose badge is in their README')}\n` : ''}${counted ? `${toggle('rising', '&#8599; Rising', 'Only those that gained stars in this period')}\n` : ''}<div class="pills" role="group" aria-label="Order">${press('order', 'rising', 'Rising', true)}${counted ? press('order', 'stars', 'Most stars', false) : ''}${press('order', 'name', 'A to Z', false)}</div>
+<button type="button" class="pill" id="reset">Reset</button></div>
+<div class="pills" role="group" aria-label="Show">${press('show', '', 'All', true)}${groups.map((g) => press('show', esc(g.title), esc(g.title), false, ` data-about="${esc(g.about ?? '')}"`)).join('')}</div></div>
+<p id="count" role="status" class="note"></p>`;
+}
+
+/** The totals under the list, as on ranker.flisk.si. */
+function totals(entries) {
+  const sum = (key) => entries.reduce((n, e) => n + num(e[key]), 0);
+  const verified = entries.filter((e) => e.verified).length;
+  const box = (value, words, more = '') => `<div${more}><b>${value}</b><span class="lbl">${words}</span></div>`;
+  return `<div class="stats">${box(entries.length, `${esc(KIND.name)} listed`)}${sum('stars') ? box(short(sum('stars')), 'Stars in total') : ''}${PERIODS.filter(([id]) => sum(id)).map(([id, , words]) => box(`+${short(sum(id))}`, `Stars ${words}`, ` data-total="${id}"${id === 'week' ? '' : ' hidden'}`)).join('')}${verified ? box(verified, 'Verified by makers') : ''}</div>`;
+}
+
 // Shown by look.css while the pointer or the keyboard rests on the row.
 const beside = (others) => (others.length ? `\n<div class="sim"><p class="lbl">Similar</p>${others.map((o) => `<a href="${esc(o.site)}"><span><b>${esc(o.name)}</b>${o.stars ? `<small>&#9733; ${short(o.stars)}</small>` : ''}</span><span>${esc(o.text)}</span></a>`).join('')}</div>` : '');
 
 const row = (e, i, others) => {
   const facts = KIND.facts(e);
   const ours = KIND.groups.find((g) => g.title === e.group)?.by === 'flisk';
-  return `<li class="row" id="${e.id}" data-group="${esc(e.group)}" data-name="${esc(e.name.toLowerCase())}" data-search="${esc([e.name, e.text, e.group, ...facts].join(' ').toLowerCase())}">
+  const gains = PERIODS.map(([id]) => ` data-${id}="${num(e[id])}"`).join('');
+  return `<li class="row" id="${e.id}" data-group="${esc(e.group)}" data-name="${esc(e.name.toLowerCase())}" data-lang="${esc(e.language ?? '')}" data-stars="${num(e.stars)}" data-verified="${e.verified ? 1 : 0}"${gains} data-search="${esc([e.name, e.text, e.group, ...facts].join(' ').toLowerCase())}">
 <span class="n">${e.week ? i + 1 : ''}</span>
 <span class="mk" aria-hidden="true"${e.icon ? '' : ` style="background:${toneOf(e.id)}"`}>${e.icon ? `<img src="/icons/${e.icon}.svg" width="28" height="28" alt="" loading="lazy">` : esc([...e.name][0].toUpperCase())}</span>
-<div class="m"><h3><a href="${esc(e.site)}" data-flisk-event="open_entry">${esc(e.name)}</a></h3>${ours ? ` ${pill('By Flisk', ' ok')}` : ''}
+<div class="m"><h3><a href="${esc(e.site)}" data-flisk-event="open_entry">${esc(e.name)}</a></h3>${ours ? ` ${pill('By Flisk', ' ok')}` : ''}${e.verified ? ` ${pill('&#10003; Verified', ' ok')}` : ''}
 <p>${esc(e.text)}</p>${facts.filter(isSentence).map((f) => `\n<p class="fact">${esc(f)}</p>`).join('')}
 <div class="tags">${[KIND.button?.(e) && `<a class="pill go" href="${esc(e.site)}" data-flisk-event="open_entry">${esc(KIND.button(e))}<span class="hidden"> ${esc(e.name)}</span></a>`, pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f), ' keep')), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`, e.repo && `<button type="button" class="pill readme" data-repo="${esc(e.repo)}" data-name="${esc(e.name)}" hidden>README<span class="hidden"> of ${esc(e.name)}</span></button>`].filter(Boolean).join(' ')}</div></div>
-${e.week ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}">+${e.week.toLocaleString('en-US')}<small>stars this week</small></a>` : ''}${beside(others)}
+${e.slug && PERIODS.some(([id]) => e[id]) ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}"${e.week ? '' : ' hidden'}><b>+${num(e.week).toLocaleString('en-US')}</b><small>stars this week</small></a>` : ''}${beside(others)}
 </li>`;
 };
 
@@ -92,9 +121,7 @@ export function page(entries) {
 <form class="srch" role="search"><label class="hidden" for="q">Search the list</label><input id="q" type="search" autofocus placeholder="Search ${entries.length} ${KIND.id}" autocomplete="off"></form></div>
 <canvas id="globe" width="220" height="220" aria-hidden="true"></canvas></header>
 <div class="cols"><section class="a" aria-label="The list">
-<div class="bar" id="bar" hidden><div class="pills" role="group" aria-label="Show"><button type="button" class="pill" data-show="" aria-pressed="true">All</button>${groups.map((g) => `<button type="button" class="pill" data-show="${esc(g.title)}" data-about="${esc(g.about ?? '')}" aria-pressed="false">${esc(g.title)}</button>`).join('')}</div>
-<div class="pills" role="group" aria-label="Order"><button type="button" class="pill" data-order="rising" aria-pressed="true">Rising</button><button type="button" class="pill" data-order="name" aria-pressed="false">A to Z</button></div></div>
-<p id="count" role="status" class="note"></p>
+${controls(entries, groups)}
 <ol class="rows" id="rows">
 ${list.map((e, i) => row(e, i, like(e))).join('\n')}
 </ol></section>
@@ -104,7 +131,8 @@ ${list.map((e, i) => row(e, i, like(e))).join('\n')}
 <section class="box blue"><h2 class="lbl">More lists</h2><ul>${otherLists.map((l) => `<li><a href="${l.site}">${l.name}</a> ${l.what}</li>`).join('')}</ul></section>
 <section class="box"><h2 class="lbl">About this list</h2><p>${esc(KIND.about)}</p><p>${esc(KIND.care)}</p>
 <p class="note">Stars are counted by <a href="https://ranker.flisk.si/">Flisk Ranker</a>, and read once a day here. The same list for a program: <a href="/${KIND.id}.json">${KIND.id}.json</a>. The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com), which receives your IP address.</p></section>
-</aside></div>`,
+</aside></div>
+${totals(entries)}`,
   });
 }
 

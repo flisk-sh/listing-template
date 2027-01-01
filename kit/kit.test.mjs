@@ -143,3 +143,24 @@ test('the front page names Flisk, has a picture to share, and names the link a v
   assert.match(html, /<meta property="og:image" content="https:\/\/flisk\.si\/og\.png">/);
   assert.match(html, /<h3><a href="[^"]*" data-flisk-event="open_entry">/);
 });
+
+test('the list sorts and filters like Ranker', () => {
+  const entries = withNumbers([{ ...good, id: 'a', repo: 'me/a' }, { ...good, id: 'b', repo: 'me/b', site: 'https://b.example.com' }], catalog([
+    { repo: 'me/a', stars: 2000, gain_day: 5, gain_week: null, gain_month: 40, gain_year: 90, language: 'Go', verified: true, page: 'https://ranker.flisk.si/p/me-a' },
+    { repo: 'me/b', stars: 10, gain_week: 3, language: '"><img>', page: 'https://ranker.flisk.si/p/me-b' },
+  ]));
+  assert.deepEqual([entries[0].day, entries[0].month, entries[0].year, entries[0].verified, entries[1].language], [5, 40, 90, true, '']);
+  const html = page(entries);
+  for (const control of ['data-period="day"', 'data-period="year"', 'data-order="stars"', 'data-flag="verified"', 'data-flag="rising"', 'id="stars"', 'id="reset"']) assert.ok(html.includes(control), control);
+  assert.match(html, /id="a" [^>]*data-lang="Go" data-stars="2000" data-verified="1" data-day="5" data-week="0" data-month="40" data-year="90"/);
+  assert.match(html, /<a class="g" href="https:\/\/ranker\.flisk\.si\/p\/me-a" hidden>/); // nothing this week, something today
+  assert.match(html, /data-total="week"><b>\+3</);
+  // one language, so no language filter
+  assert.ok(!html.includes('id="lang"'));
+});
+
+test('without numbers there is no control that would change nothing', () => {
+  const html = page([good].map((e) => ({ ...e, id: 'good' })));
+  for (const control of ['data-period', 'data-order="stars"', 'data-flag', 'id="stars"', 'id="lang"']) assert.ok(!html.includes(control), control);
+  assert.ok(html.includes('data-order="name"'));
+});
