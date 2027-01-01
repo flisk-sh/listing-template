@@ -67,6 +67,8 @@ select.pill { background: var(--field); cursor: pointer; }
 .row .n { flex: none; width: 30px; color: var(--faint); font: 500 14px var(--mono); }
 .byname .n { visibility: hidden; }
 .mk { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--tile); color: #fff; font-size: 18px; font-weight: 500; }
+.mk.logo { background: #fff; box-shadow: inset 0 0 0 1px #0000001a; }
+.mk.logo img { object-fit: contain; border-radius: 6px; }
 .row .m { flex: 1; min-width: 0; }
 .row h3 { display: inline; margin: 0 4px 0 0; font-size: 16px; font-weight: 500; }
 .row h3 a::after { content: ""; position: absolute; inset: 0; }

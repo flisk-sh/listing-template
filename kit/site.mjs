@@ -75,7 +75,7 @@ const row = (e, i, others) => {
   const figure = KIND.figure?.(e);
   return `<li class="row" id="${e.id}" data-group="${esc(e.group)}" data-name="${esc(e.name.toLowerCase())}" data-lang="${esc(e.language ?? '')}" data-stars="${num(e.stars)}" data-verified="${e.verified ? 1 : 0}"${gains}${own}${picks} data-search="${esc([e.name, e.text, e.group, ...facts].join(' ').toLowerCase())}">
 <span class="n">${e.week || orders().length ? i + 1 : ''}</span>
-<span class="mk" aria-hidden="true"${e.icon ? '' : ` style="background:${toneOf(e.id)}"`}>${e.icon ? `<img src="/icons/${e.icon}.svg" width="28" height="28" alt="" loading="lazy">` : esc([...e.name][0].toUpperCase())}</span>
+<span class="mk${e.logo ? ' logo' : ''}" aria-hidden="true"${e.icon || e.logo ? '' : ` style="background:${toneOf(e.id)}"`}>${e.icon || e.logo ? `<img src="${e.icon ? `/icons/${e.icon}.svg` : `/logos/${e.logo}`}" width="28" height="28" alt="" loading="lazy">` : esc([...e.name][0].toUpperCase())}</span>
 <div class="m"><h3><a href="${esc(e.site)}" data-flisk-event="open_entry">${esc(e.name)}</a></h3>${ours ? ` ${pill('By Flisk', ' ok')}` : ''}${e.verified ? ` ${pill('&#10003; Verified', ' ok')}` : ''}
 <p>${esc(e.text)}</p>${facts.filter(isSentence).map((f) => `\n<p class="fact">${esc(f)}</p>`).join('')}
 <div class="tags">${[KIND.button?.(e) && `<a class="pill go" href="${esc(e.site)}" data-flisk-event="open_entry">${esc(KIND.button(e))}<span class="hidden"> ${esc(e.name)}</span></a>`, pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f), ' keep')), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`, e.repo && `<button type="button" class="pill readme" data-repo="${esc(e.repo)}" data-name="${esc(e.name)}" hidden>README<span class="hidden"> of ${esc(e.name)}</span></button>`].filter(Boolean).join(' ')}</div></div>
@@ -173,6 +173,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   mkdirSync(here('../dist/icons'), { recursive: true });
   cpSync(here('site'), here('../dist'), { recursive: true });
   if (existsSync(here('../site'))) cpSync(here('../site'), here('../dist'), { recursive: true }); // files that only this list has
+  if (existsSync(here('../docs/logos'))) cpSync(here('../docs/logos'), here('../dist/logos'), { recursive: true });
   const write = (name, body) => writeFileSync(here(`../dist/${name}`), body);
   const icon = async (n) => {
     const res = await fetch(`${ICONS}${n}.svg`, { signal: AbortSignal.timeout(20_000) });

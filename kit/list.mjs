@@ -29,8 +29,25 @@ export function problemsOf(id, e) {
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'en');
 
+// A logo is a small raster picture in docs/logos/, named like the entry. No SVG: it can carry a script.
+const LOGO = {
+  png: (b) => b.readUInt32BE(0) === 0x89504e47,
+  jpg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  ico: (b) => b.readUInt32LE(0) === 0x00010000,
+  gif: (b) => b.toString('latin1', 0, 4) === 'GIF8',
+  webp: (b) => b.toString('latin1', 8, 12) === 'WEBP',
+};
+export function logoOf(id, folder) {
+  for (const [ext, is] of Object.entries(LOGO)) {
+    let b;
+    try { b = readFileSync(new URL(`${id}.${ext}`, folder)); } catch { continue; }
+    if (b.length >= 16 && b.length <= 200_000 && is(b)) return `${id}.${ext}`;
+  }
+  return undefined;
+}
+
 /** Every entry with its id, in the order of its name. Throws with everything that is wrong. */
-export function readEntries(folder = here(`../${FOLDER}`)) {
+export function readEntries(folder = here(`../${FOLDER}`), { logos = KIND.logos, pictures = new URL('../logos/', folder) } = {}) {
   const bad = [];
   const entries = readdirSync(folder).sort((a, b) => (a < b ? -1 : 1)).map((file) => {
     const id = file.replace(/\.json$/, '');
@@ -38,7 +55,9 @@ export function readEntries(folder = here(`../${FOLDER}`)) {
       if (!file.endsWith('.json')) throw new Error('its name has to end with .json');
       const e = JSON.parse(readFileSync(new URL(file, folder), 'utf8'));
       bad.push(...problemsOf(id, e).map((p) => `${FOLDER}${file}: ${p}`));
-      return { id, ...e };
+      const logo = logos && !e.icon ? logoOf(id, pictures) : undefined;
+      if (logos && !e.icon && !logo) bad.push(`${FOLDER}${file}: it needs a logo: add docs/logos/${id}.png (or .jpg, .ico, .gif, .webp), up to 200 KB`);
+      return { id, ...e, ...(logo && { logo }) };
     } catch (e) {
       bad.push(`${FOLDER}${file}: this cannot be read (${e.message})`);
       return { id, name: id };
