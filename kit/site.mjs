@@ -13,7 +13,7 @@ const REPO = `https://github.com/${KIND.repo}`;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // Where "Add yours" leads. A list that keeps its entries somewhere else names its own page in KIND.add.
 const ADD = KIND.add ?? ADD_URL;
-const aboutOf = (n) => `${KIND.headline} ${KIND.lede} ${n} to choose from, with the GitHub stars each one gained this week.`;
+const aboutOf = (n) => `${KIND.headline} ${KIND.lede} ${n} to choose from${KIND.summary ?? ', with the GitHub stars each one gained this week.'}`;
 
 const TONES = ['#1D4ED8', '#7C3AED', '#B45309', '#0F766E', '#BE185D', '#334155'];
 const toneOf = (id) => TONES[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % TONES.length];
@@ -23,6 +23,12 @@ const pill = (words, more = '') => `<span class="pill${more}">${words}</span>`;
 
 /** Most stars this week first, then A to Z. Only an entry that gained stars has a place. */
 export const ranked = (entries) => [...entries].sort((a, b) => (b.week || 0) - (a.week || 0) || a.name.localeCompare(b.name, 'en'));
+// A list can have its own orders, such as by value: KIND.orders = [{ id, label, value: (e) => number }]. The first one is how the page opens.
+const orders = () => KIND.orders ?? [];
+const opened = (entries) => {
+  const [first] = orders();
+  return first ? ranked(entries).sort((a, b) => num(first.value(b)) - num(first.value(a)) || a.name.localeCompare(b.name, 'en')) : ranked(entries);
+};
 
 // The periods of ranker.flisk.si. The page opens on this week.
 const PERIODS = [['day', 'Today', 'today'], ['week', 'This week', 'this week'], ['month', 'This month', 'this month'], ['year', 'This year', 'this year']];
@@ -36,9 +42,14 @@ function controls(entries, groups) {
   const languages = [...new Set(entries.map((e) => e.language).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en'));
   const counted = entries.some((e) => e.stars || e.day || e.week || e.month || e.year);
   const select = (id, label, options) => `<select id="${id}" class="pill" aria-label="${label}">${options.map(([v, words]) => `<option value="${esc(v)}">${esc(words)}</option>`).join('')}</select>`;
+  // A list's own filters, such as by company: KIND.selects = [{ id, label, of: (e) => [words] }].
+  const own = (KIND.selects ?? []).map((s) => {
+    const values = [...new Set(entries.flatMap(s.of))].sort((a, b) => a.localeCompare(b, 'en'));
+    return values.length > 1 ? `${select(s.id, s.label, [['', `${s.label}: any`], ...values.map((v) => [v, v])])}\n` : '';
+  }).join('').replaceAll('<select ', '<select data-own ');
   return `<div class="bar" id="bar" hidden>
 ${counted ? `<div class="when"><p class="lbl">Rising right now</p><div class="pills" role="group" aria-label="Period">${PERIODS.map(([id, words]) => press('period', id, words, id === 'week')).join('')}</div></div>\n` : ''}<div class="fbar">
-${languages.length > 1 ? `${select('lang', 'Language', [['', 'Language: all'], ...languages.map((l) => [l, l])])}\n` : ''}${counted ? `${select('stars', 'Minimum stars', STARS)}\n` : ''}${entries.some((e) => e.verified) ? `${toggle('verified', '&#10003; Verified', 'Only products whose badge is in their README')}\n` : ''}${counted ? `${toggle('rising', '&#8599; Rising', 'Only those that gained stars in this period')}\n` : ''}<div class="pills" role="group" aria-label="Order">${press('order', 'rising', 'Rising', true)}${counted ? press('order', 'stars', 'Most stars', false) : ''}${press('order', 'name', 'A to Z', false)}</div>
+${own}${languages.length > 1 ? `${select('lang', 'Language', [['', 'Language: all'], ...languages.map((l) => [l, l])])}\n` : ''}${counted ? `${select('stars', 'Minimum stars', STARS)}\n` : ''}${entries.some((e) => e.verified) ? `${toggle('verified', '&#10003; Verified', 'Only products whose badge is in their README')}\n` : ''}${counted ? `${toggle('rising', '&#8599; Rising', 'Only those that gained stars in this period')}\n` : ''}${(KIND.toggles ?? []).filter((t) => entries.some(t.test)).map((t) => `${toggle(t.id, esc(t.label), esc(t.title))}\n`).join('')}<div class="pills" role="group" aria-label="Order">${orders().map((o, i) => press('order', o.id, esc(o.label), i === 0)).join('')}${counted || !orders().length ? press('order', 'rising', 'Rising', !orders().length) : ''}${counted ? press('order', 'stars', 'Most stars', false) : ''}${press('order', 'name', 'A to Z', false)}</div>
 <button type="button" class="pill" id="reset">Reset</button></div>
 <div class="pills" role="group" aria-label="Show">${press('show', '', 'All', true)}${groups.map((g) => press('show', esc(g.title), esc(g.title), false, ` data-about="${esc(g.about ?? '')}"`)).join('')}</div></div>
 <p id="count" role="status" class="note"></p>`;
@@ -59,13 +70,16 @@ const row = (e, i, others) => {
   const facts = KIND.facts(e);
   const ours = KIND.groups.find((g) => g.title === e.group)?.by === 'flisk';
   const gains = PERIODS.map(([id]) => ` data-${id}="${num(e[id])}"`).join('');
-  return `<li class="row" id="${e.id}" data-group="${esc(e.group)}" data-name="${esc(e.name.toLowerCase())}" data-lang="${esc(e.language ?? '')}" data-stars="${num(e.stars)}" data-verified="${e.verified ? 1 : 0}"${gains} data-search="${esc([e.name, e.text, e.group, ...facts].join(' ').toLowerCase())}">
-<span class="n">${e.week ? i + 1 : ''}</span>
+  const own = [...(KIND.toggles ?? []).map((t) => ` data-${t.id}="${t.test(e) ? 1 : 0}"`), ...orders().map((o) => ` data-${o.id}="${num(o.value(e))}"`)].join('');
+  const picks = (KIND.selects ?? []).map((s) => ` data-${s.id}="${esc(s.of(e).join('|'))}"`).join('');
+  const figure = KIND.figure?.(e);
+  return `<li class="row" id="${e.id}" data-group="${esc(e.group)}" data-name="${esc(e.name.toLowerCase())}" data-lang="${esc(e.language ?? '')}" data-stars="${num(e.stars)}" data-verified="${e.verified ? 1 : 0}"${gains}${own}${picks} data-search="${esc([e.name, e.text, e.group, ...facts].join(' ').toLowerCase())}">
+<span class="n">${e.week || orders().length ? i + 1 : ''}</span>
 <span class="mk" aria-hidden="true"${e.icon ? '' : ` style="background:${toneOf(e.id)}"`}>${e.icon ? `<img src="/icons/${e.icon}.svg" width="28" height="28" alt="" loading="lazy">` : esc([...e.name][0].toUpperCase())}</span>
 <div class="m"><h3><a href="${esc(e.site)}" data-flisk-event="open_entry">${esc(e.name)}</a></h3>${ours ? ` ${pill('By Flisk', ' ok')}` : ''}${e.verified ? ` ${pill('&#10003; Verified', ' ok')}` : ''}
 <p>${esc(e.text)}</p>${facts.filter(isSentence).map((f) => `\n<p class="fact">${esc(f)}</p>`).join('')}
 <div class="tags">${[KIND.button?.(e) && `<a class="pill go" href="${esc(e.site)}" data-flisk-event="open_entry">${esc(KIND.button(e))}<span class="hidden"> ${esc(e.name)}</span></a>`, pill(esc(e.group)), ...facts.filter((f) => !isSentence(f)).map((f) => pill(esc(f), ' keep')), e.stars && pill(`&#9733; ${short(e.stars)}<span class="hidden"> stars</span>`), e.repo && `<a class="pill" href="https://github.com/${e.repo}">Code<span class="hidden"> of ${esc(e.name)}</span></a>`, e.repo && `<button type="button" class="pill readme" data-repo="${esc(e.repo)}" data-name="${esc(e.name)}" hidden>README<span class="hidden"> of ${esc(e.name)}</span></button>`].filter(Boolean).join(' ')}</div></div>
-${e.slug && PERIODS.some(([id]) => e[id]) ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}"${e.week ? '' : ' hidden'}><b>+${num(e.week).toLocaleString('en-US')}</b><small>stars this week</small></a>` : ''}${beside(others)}
+${e.slug && PERIODS.some(([id]) => e[id]) ? `<a class="g" href="https://ranker.flisk.si/p/${e.slug}"${e.week ? '' : ' hidden'}><b>+${num(e.week).toLocaleString('en-US')}</b><small>stars this week</small></a>` : ''}${figure ? `<span class="g"><b>${esc(figure[0])}</b><small>${esc(figure[1])}</small></span>` : ''}${beside(others)}
 </li>`;
 };
 
@@ -110,17 +124,17 @@ ${body}
 }
 
 export function page(entries) {
-  const list = ranked(entries);
+  const list = opened(entries);
   const groups = groupsOf(entries);
   const like = similar(entries);
   const facts = { '@context': 'https://schema.org', '@type': 'ItemList', name: KIND.title, numberOfItems: list.length, itemListElement: list.map((e, i) => ({ '@type': 'ListItem', position: i + 1, name: e.name, url: `${KIND.site}/#${e.id}` })) };
   return shell({
     title: `${KIND.title}: ${KIND.headline.replace(/\.$/, '')}`, about: aboutOf(entries.length),
     facts: `\n<script type="application/ld+json">${JSON.stringify(facts).replace(/</g, '\\u003c')}</script>`,
-    body: `<header class="hero"><div class="t"><p class="lbl">${esc(KIND.title)} &middot; ${entries.length} ${KIND.id}</p>
+    body: `<header class="hero"><div class="t"><p class="lbl">${esc(KIND.title)} &middot; ${entries.length} ${KIND.many ?? KIND.id}</p>
 <h1>${esc(KIND.headline)}</h1>
 <p class="sub">${esc(KIND.lede)}</p>
-<form class="srch" role="search"><label class="hidden" for="q">Search the list</label><input id="q" type="search" autofocus placeholder="Search ${entries.length} ${KIND.id}" autocomplete="off"></form></div>
+<form class="srch" role="search"><label class="hidden" for="q">Search the list</label><input id="q" type="search" autofocus placeholder="Search ${entries.length} ${KIND.many ?? KIND.id}" autocomplete="off"></form></div>
 <canvas id="globe" width="220" height="220" aria-hidden="true"></canvas></header>
 ${KIND.start ?? ''}<div class="cols"><section class="a" aria-label="The list">
 ${controls(entries, groups)}
@@ -132,7 +146,7 @@ ${list.map((e, i) => row(e, i, like(e))).join('\n')}
 <p class="acts"><a class="btn p" href="${esc(ADD)}">Add your ${KIND.one}</a> <a class="btn" href="${REPO}/blob/main/CONTRIBUTING.md">What we accept</a></p></section>
 <section class="box blue"><h2 class="lbl">More lists</h2><ul>${otherLists.map((l) => `<li><a href="${l.site}">${l.name}</a> ${l.what}</li>`).join('')}</ul></section>
 <section class="box"><h2 class="lbl">About this list</h2><p>${esc(KIND.about)}</p><p>${esc(KIND.care)}</p>
-<p class="note">Stars are counted by <a href="https://ranker.flisk.si/">Flisk Ranker</a>, and read once a day here. The same list for a program: <a href="/${KIND.id}.json">${KIND.id}.json</a>. The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com), which receives your IP address.</p></section>
+<p class="note">${KIND.note ?? 'Stars are counted by <a href="https://ranker.flisk.si/">Flisk Ranker</a>, and read once a day here.'} The same list for a program: <a href="/${KIND.id}.json">${KIND.id}.json</a>. The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com), which receives your IP address.</p></section>
 </aside></div>
 ${totals(entries)}`,
   });

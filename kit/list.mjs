@@ -15,7 +15,8 @@ export function problemsOf(id, e) {
   const need = (ok, words) => { if (!ok) bad.push(words); };
   need(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id), `the name of the file: small letters, digits and hyphens, such as my-${KIND.one}.json`);
   for (const key of Object.keys(e)) need(FIELDS.includes(key), `"${key}" is not a field. The fields are ${FIELDS.join(', ')}`);
-  need(isText(e.name, 40), '"name": up to 40 characters');
+  const longest = KIND.nameLength ?? 40;
+  need(isText(e.name, longest), `"name": up to ${longest} characters`);
   need(isText(e.text, 140) && /[.?!]$/.test(e.text), '"text": one or two short sentences, up to 140 characters, with a full stop at the end');
   need(typeof e.site === 'string' && ADDRESS.test(e.site), '"site": its https address, without a query');
   if (e.repo !== undefined) need(typeof e.repo === 'string' && /^\w[\w.-]*\/\w[\w.-]*$/.test(e.repo), '"repo": owner/name on GitHub');

@@ -57,9 +57,7 @@ ${groups.map((g) => `[${g.title}](#${anchor(g.title)})`).join(' · ')}
 
 ${KIND.about}
 
-The badges come from [Flisk Ranker](https://ranker.flisk.si) and are live: each shows the place of a project this week, by GitHub stars gained.
-
-${groups.map((g) => `## ${g.title}\n\n${g.about ? `${g.about}\n\n` : ''}${board(g.items)}`).join('\n\n')}
+${KIND.summary === undefined ? 'The badges come from [Flisk Ranker](https://ranker.flisk.si) and are live: each shows the place of a project this week, by GitHub stars gained.\n\n' : ''}${groups.map((g) => `## ${g.title}\n\n${g.about ? `${g.about}\n\n` : ''}${board(g.items)}`).join('\n\n')}
 
 ## More lists
 
