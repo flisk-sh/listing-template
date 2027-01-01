@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { md, render } from './build.mjs';
 import { KIND } from '../kind.mjs';
@@ -33,6 +36,20 @@ test('a wrong file is refused', () => {
   for (const w of wrong) assert.notDeepEqual(problemsOf('good', { ...good, ...w }), [], JSON.stringify(w));
   for (const id of ['../x', 'A', 'a b', '-a']) assert.notDeepEqual(problemsOf(id, good), [], id);
   for (const e of [null, [], 'x']) assert.equal(problemsOf('good', e).length, 1);
+});
+
+test('a list with logos refuses an entry without a real picture', () => {
+  const docs = pathToFileURL(`${mkdtempSync(join(tmpdir(), 'kit-'))}/`);
+  for (const d of ['entries/', 'logos/']) mkdirSync(new URL(d, docs));
+  writeFileSync(new URL('entries/good.json', docs), JSON.stringify(good));
+  const read = () => readEntries(new URL('entries/', docs), { logos: true });
+  assert.throws(read, /needs a logo/);
+  writeFileSync(new URL('logos/good.png', docs), '<svg onload="alert(1)"></svg>');
+  assert.throws(read, /needs a logo/);
+  writeFileSync(new URL('logos/good.png', docs), Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'));
+  assert.equal(read()[0].logo, 'good.png');
+  assert.match(render(read()), /<img src="docs\/logos\/good\.png"/);
+  assert.match(page(read()), /<img src="\/logos\/good\.png"/);
 });
 
 test('numbers come from Ranker, and what it blocks is left out', () => {

@@ -17,7 +17,7 @@ const code = (e) => (e.repo ? `[Code](https://github.com/${e.repo})` : '');
 
 const card = (e) => `<td width="50%" valign="top">
 
-### ${e.icon ? `<img src="${RAW}${e.icon}.svg" width="28" height="28" align="top" alt=""> ` : ''}[${md(e.name)}](${e.site})
+### ${e.icon ? `<img src="${RAW}${e.icon}.svg" width="28" height="28" align="top" alt=""> ` : e.logo ? `<img src="docs/logos/${e.logo}" width="28" height="28" align="top" alt=""> ` : ''}[${md(e.name)}](${e.site})
 
 ${md(e.text)}
 
