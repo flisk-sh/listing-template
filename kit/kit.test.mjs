@@ -5,7 +5,7 @@ import { md, render } from './build.mjs';
 import { KIND } from '../kind.mjs';
 import { ADD_URL, FOLDER, problemsOf, readEntries } from './list.mjs';
 import { loadCatalog, readCatalog, withNumbers } from './ranker.mjs';
-import { llms, page, ranked } from './site.mjs';
+import { llms, page, ranked, shell } from './site.mjs';
 import { similar } from './similar.mjs';
 import { fingerprint, stampOf } from './stamp.mjs';
 import { LISTS } from './lists.mjs';
@@ -207,3 +207,14 @@ test('without numbers there is no control that would change nothing', () => plai
   for (const control of ['data-period', 'data-order="stars"', 'data-flag', 'id="stars"', 'id="lang"']) assert.ok(!html.includes(control), control);
   assert.ok(html.includes('data-order="name"'));
 }));
+
+test('"Add yours" leads where the list says, and a list without a box above it shows none', () => {
+  const html = page([{ ...good, id: 'good', week: 0 }]);
+  assert.ok(html.includes(`href="${ADD_URL.replaceAll('&', '&amp;')}"`));
+  assert.equal(KIND.start, undefined);
+  assert.ok(!html.includes('class="box start"'));
+});
+
+test('a list can make its own page with the look of the kit', () => {
+  assert.match(shell({ title: 'Page', about: 'x', body: '<p>hi</p>' }), /<main id="main" tabindex="-1">\n<p>hi<\/p>/);
+});
