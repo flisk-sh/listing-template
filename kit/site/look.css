@@ -54,6 +54,18 @@ a.pill.go:hover { background: var(--soft); color: var(--bg); }
 .fbar .pills { margin-left: auto; }
 select.pill { appearance: auto; background: var(--field); color: var(--fg); font: inherit; font-size: 13px; border: 1px solid var(--edge); border-radius: 999px; padding: 7px 12px; cursor: pointer; max-width: 100%; }
 select.pill option { background: var(--box); color: var(--fg); }
+/* Select boxes: our own arrow with room beside it. Where the browser can style the open list, it looks like the page. */
+.fbar select.pill { appearance: none; -webkit-appearance: none; padding-right: 34px; background: linear-gradient(45deg, transparent 50%, #8a9099 50%) no-repeat right 19px center / 5px 5px, linear-gradient(135deg, #8a9099 50%, transparent 50%) no-repeat right 14px center / 5px 5px, var(--field); text-overflow: ellipsis; cursor: pointer; }
+.fbar select.pill option { background-color: var(--field); color: var(--fg); }
+@supports (appearance: base-select) {
+  .fbar select.pill, .fbar select.pill::picker(select) { appearance: base-select; }
+  .fbar select.pill { display: inline-flex; align-items: center; white-space: nowrap; }
+  .fbar select.pill::picker-icon { display: none; }
+  .fbar select.pill::picker(select) { max-height: min(360px, 60vh); overflow-y: auto; margin-block: 6px; padding: 6px; border: 1px solid var(--edge); border-radius: 12px; background: var(--box); color: var(--fg); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+  .fbar select.pill option { min-height: 0; gap: 12px; padding: 8px 10px; border-radius: 8px; background-color: transparent; }
+  .fbar select.pill option:hover, .fbar select.pill option:focus-visible { background-color: var(--tile); }
+  .fbar select.pill option::checkmark { order: 1; margin-left: auto; }
+}
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 32px; border-block: 1px solid var(--line); }
 .stats > div { padding: 10px 0 10px 16px; border-left: 1px solid var(--line); }
