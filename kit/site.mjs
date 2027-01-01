@@ -11,6 +11,8 @@ const ICONS = 'https://raw.githubusercontent.com/flisk-sh/flisk-emoji/main/apps/
 const HOST = KIND.site.replace('https://', '');
 const REPO = `https://github.com/${KIND.repo}`;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// Where "Add yours" leads. A list that keeps its entries somewhere else names its own page in KIND.add.
+const ADD = KIND.add ?? ADD_URL;
 const aboutOf = (n) => `${KIND.headline} ${KIND.lede} ${n} to choose from, with the GitHub stars each one gained this week.`;
 
 const TONES = ['#1D4ED8', '#7C3AED', '#B45309', '#0F766E', '#BE185D', '#334155'];
@@ -67,9 +69,9 @@ ${e.slug && PERIODS.some(([id]) => e[id]) ? `<a class="g" href="https://ranker.f
 </li>`;
 };
 
-const menu = `<nav aria-label="Lists"><a class="l" href="/">${esc(KIND.name)}</a><div class="nav-links">${LISTS.map((l) => (l.id === KIND.id ? `<a href="/" aria-current="page">${l.name}</a>` : `<a href="${l.site}">${l.name}</a>`)).join('')}<a href="https://ranker.flisk.si">Ranker</a></div><button type="button" class="theme" id="theme" aria-label="Light colours" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><a class="cta" href="${esc(ADD_URL)}">Add yours</a></nav>`;
+const menu = `<nav aria-label="Lists"><a class="l" href="/">${esc(KIND.name)}</a><div class="nav-links">${LISTS.map((l) => (l.id === KIND.id ? `<a href="/" aria-current="page">${l.name}</a>` : `<a href="${l.site}">${l.name}</a>`)).join('')}<a href="https://ranker.flisk.si">Ranker</a></div><button type="button" class="theme" id="theme" aria-label="Light colours" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button><a class="cta" href="${esc(ADD)}">Add yours</a></nav>`;
 
-function shell({ title, about, path = '/', index = true, body, facts = '' }) {
+export function shell({ title, about, path = '/', index = true, body, facts = '' }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -120,14 +122,14 @@ export function page(entries) {
 <p class="sub">${esc(KIND.lede)}</p>
 <form class="srch" role="search"><label class="hidden" for="q">Search the list</label><input id="q" type="search" autofocus placeholder="Search ${entries.length} ${KIND.id}" autocomplete="off"></form></div>
 <canvas id="globe" width="220" height="220" aria-hidden="true"></canvas></header>
-<div class="cols"><section class="a" aria-label="The list">
+${KIND.start ?? ''}<div class="cols"><section class="a" aria-label="The list">
 ${controls(entries, groups)}
 <ol class="rows" id="rows">
 ${list.map((e, i) => row(e, i, like(e))).join('\n')}
 </ol></section>
 <aside class="b" aria-label="About this list">
 <section class="box"><h2 class="lbl">Add yours</h2><p>One small file on GitHub, and nothing to install. After we merge it, it is on this page.</p>
-<p class="acts"><a class="btn p" href="${esc(ADD_URL)}">Add your ${KIND.one}</a> <a class="btn" href="${REPO}/blob/main/CONTRIBUTING.md">What we accept</a></p></section>
+<p class="acts"><a class="btn p" href="${esc(ADD)}">Add your ${KIND.one}</a> <a class="btn" href="${REPO}/blob/main/CONTRIBUTING.md">What we accept</a></p></section>
 <section class="box blue"><h2 class="lbl">More lists</h2><ul>${otherLists.map((l) => `<li><a href="${l.site}">${l.name}</a> ${l.what}</li>`).join('')}</ul></section>
 <section class="box"><h2 class="lbl">About this list</h2><p>${esc(KIND.about)}</p><p>${esc(KIND.care)}</p>
 <p class="note">Stars are counted by <a href="https://ranker.flisk.si/">Flisk Ranker</a>, and read once a day here. The same list for a program: <a href="/${KIND.id}.json">${KIND.id}.json</a>. The typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com), which receives your IP address.</p></section>
