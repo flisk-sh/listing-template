@@ -23,4 +23,6 @@ export const KIND = {
   facts: () => [],
   // A white button on an entry, such as Play for a game. Leave it out, or answer '' for no button: the whole row is a link anyway
   // button: (e) => (e.group === 'Games' ? 'Play' : 'Open'),
+  // add: the page "Add yours" leads to, when the entries are kept somewhere else than docs/<id>/
+  // start: HTML of a box above the list
 };
