@@ -52,7 +52,8 @@ a.pill.go:hover { background: var(--soft); color: var(--bg); }
 .fbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; }
 .fbar .pill { padding: 7px 13px; font-size: 13px; }
 .fbar .pills { margin-left: auto; }
-select.pill { background: var(--field); cursor: pointer; }
+select.pill { appearance: auto; background: var(--field); color: var(--fg); font: inherit; font-size: 13px; border: 1px solid var(--edge); border-radius: 999px; padding: 7px 12px; cursor: pointer; max-width: 100%; }
+select.pill option { background: var(--box); color: var(--fg); }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 32px; border-block: 1px solid var(--line); }
 .stats > div { padding: 10px 0 10px 16px; border-left: 1px solid var(--line); }
