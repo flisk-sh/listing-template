@@ -21,8 +21,13 @@ if (q) {
   const rows = [...list.children];
   const lang = document.getElementById('lang');
   const stars = document.getElementById('stars');
+  const picks = [...bar.querySelectorAll('select[data-own]')];
   const WORDS = { day: 'today', week: 'this week', month: 'this month', year: 'this year' };
-  const START = { period: 'week', order: 'rising', group: '', verified: false, rising: false };
+  // The orders and toggles of this list are the ones its page offers. The page opens on the first order.
+  const ORDERS = [...bar.querySelectorAll('[data-order]')].map((b) => b.dataset.order);
+  const FLAGS = [...bar.querySelectorAll('[data-flag]')].map((b) => b.dataset.flag);
+  const own = ORDERS.filter((o) => !['rising', 'stars', 'name'].includes(o));
+  const START = { period: 'week', order: ORDERS[0], group: '', ...Object.fromEntries(FLAGS.map((f) => [f, false])) };
   const state = { ...START };
   const number = (r, key) => Number(r.dataset[key]) || 0;
   const byName = (a, b) => a.dataset.name.localeCompare(b.dataset.name, 'en');
@@ -30,6 +35,7 @@ if (q) {
     rising: (a, b) => number(b, state.period) - number(a, state.period) || byName(a, b),
     stars: (a, b) => number(b, 'stars') - number(a, 'stars') || byName(a, b),
     name: byName,
+    ...Object.fromEntries(own.map((key) => [key, (a, b) => number(b, key) - number(a, key) || byName(a, b)])),
   };
   const press = (key, value) => { for (const b of bar.querySelectorAll(`[data-${key}]`)) b.setAttribute('aria-pressed', String(b.dataset[key] === value)); };
   // The last rows open their box upwards. Which rows are last changes with every search, filter and order.
@@ -39,23 +45,23 @@ if (q) {
   };
   // The place of a row and its number follow the period, as on ranker.flisk.si.
   const rank = () => {
-    [...rows].sort(BY.rising).forEach((r, i) => {
+    [...rows].sort(own.includes(state.order) ? BY[state.order] : BY.rising).forEach((r, i) => {
       const gain = number(r, state.period);
-      r.querySelector('.n').textContent = gain ? i + 1 : '';
-      const g = r.querySelector('.g');
+      r.querySelector('.n').textContent = gain || own.includes(state.order) ? i + 1 : '';
+      const g = r.querySelector('a.g');
       if (!g) return;
       g.hidden = !gain;
       g.querySelector('b').textContent = `+${gain.toLocaleString('en-US')}`;
       g.querySelector('small').textContent = `stars ${WORDS[state.period]}`;
     });
     for (const t of document.querySelectorAll('[data-total]')) t.hidden = t.dataset.total !== state.period;
-    list.classList.toggle('byname', state.order !== 'rising');
+    list.classList.toggle('byname', state.order !== 'rising' && !own.includes(state.order));
     list.append(...[...rows].sort(BY[state.order]));
   };
   // The address keeps what was chosen, so that a filtered list can be shared.
   const keep = () => {
     const p = new URLSearchParams(location.search);
-    const now = { q: q.value.trim(), cat: state.group, period: state.period !== START.period && state.period, order: state.order !== START.order && state.order, lang: lang?.value, stars: Number(stars?.value) ? stars.value : '', verified: state.verified && '1', rising: state.rising && '1' };
+    const now = { ...Object.fromEntries(picks.map((s) => [s.id, s.value])), q: q.value.trim(), cat: state.group, period: state.period !== START.period && state.period, order: state.order !== START.order && state.order, lang: lang?.value, stars: Number(stars?.value) ? stars.value : '', ...Object.fromEntries(FLAGS.map((f) => [f, state[f] && '1'])) };
     for (const [key, value] of Object.entries(now)) if (value) p.set(key, value); else p.delete(key);
     history.replaceState(null, '', `${location.pathname}${p.size ? `?${p}` : ''}${location.hash}`);
   };
@@ -64,13 +70,13 @@ if (q) {
     const least = Number(stars?.value) || 0;
     let n = 0;
     for (const r of rows) {
-      r.hidden = !(words.every((w) => r.dataset.search.includes(w)) && (!state.group || r.dataset.group === state.group)
+      r.hidden = !(picks.every((s) => !s.value || (r.dataset[s.id] ?? '').split('|').includes(s.value)) && words.every((w) => r.dataset.search.includes(w)) && (!state.group || r.dataset.group === state.group)
         && (!lang?.value || r.dataset.lang === lang.value) && number(r, 'stars') >= least
-        && (!state.verified || r.dataset.verified === '1') && (!state.rising || number(r, state.period) > 0));
+        && FLAGS.every((f) => !state[f] || (f === 'rising' ? number(r, state.period) > 0 : r.dataset[f] === '1')));
       if (!r.hidden) n += 1;
     }
     ends();
-    const narrowed = words.length || state.group || lang?.value || least || state.verified || state.rising;
+    const narrowed = picks.some((s) => s.value) || words.length || state.group || lang?.value || least || FLAGS.some((f) => state[f]);
     const about = state.group ? bar.querySelector('[data-show][aria-pressed=true]')?.dataset.about ?? '' : '';
     const said = !narrowed ? '' : n ? `Showing ${n} of ${rows.length}.` : 'Nothing matches that. Try fewer words or filters.';
     count.textContent = [about, said].filter(Boolean).join(' ');
@@ -93,6 +99,7 @@ if (q) {
       q.value = '';
       if (lang) lang.value = '';
       if (stars) stars.value = '0';
+      for (const s of picks) s.value = '';
     } else if (period) state.period = period;
     else if (order) state.order = order;
     else if (flag) state[flag] = !state[flag];
@@ -109,8 +116,8 @@ if (q) {
   if (offered('period', asked.get('period'))) state.period = asked.get('period');
   if (offered('order', asked.get('order'))) state.order = asked.get('order');
   if (offered('show', asked.get('cat'))) state.group = asked.get('cat');
-  for (const flag of ['verified', 'rising']) state[flag] = asked.get(flag) === '1' && offered('flag', flag);
-  for (const [select, key] of [[lang, 'lang'], [stars, 'stars']]) if (select && [...select.options].some((o) => o.value === asked.get(key))) select.value = asked.get(key);
+  for (const flag of FLAGS) state[flag] = asked.get(flag) === '1';
+  for (const [select, key] of [[lang, 'lang'], [stars, 'stars'], ...picks.map((s) => [s, s.id])]) if (select && [...select.options].some((o) => o.value === asked.get(key))) select.value = asked.get(key);
   apply();
 }
 

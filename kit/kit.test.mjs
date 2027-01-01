@@ -78,13 +78,13 @@ test('the numbers are read from the Ranker repository on GitHub, and a failed re
   await assert.rejects(loadCatalog(answer(false, 404)), /answered 404/);
 });
 
-test('the list starts with what rises, and only that has a place', () => {
+test('the list starts with what rises, and only that has a place', () => plain(() => {
   const e = (id, week) => ({ ...good, id, name: id, week, slug: id });
   assert.deepEqual(ranked([e('b'), e('c', 5), e('a'), e('d', 9)]).map((x) => x.id), ['d', 'c', 'a', 'b']);
   const html = page([e('b'), e('c', 5)]);
   assert.match(html, /id="c"[^>]*>\n<span class="n">1</);
   assert.match(html, /id="b"[^>]*>\n<span class="n"></);
-});
+}));
 
 test('an entry can have a button, such as Play', () => {
   const before = KIND.button;
@@ -159,8 +159,51 @@ test('the list sorts and filters like Ranker', () => {
   assert.ok(!html.includes('id="lang"'));
 });
 
-test('without numbers there is no control that would change nothing', () => {
+test('a list can have its own orders, toggles and a figure on each row', () => {
+  const before = { orders: KIND.orders, toggles: KIND.toggles, figure: KIND.figure };
+  Object.assign(KIND, {
+    orders: [{ id: 'value', label: 'Value', value: (e) => (e.id === 'b' ? 100 : 1) }],
+    toggles: [{ id: 'easy', label: 'No investor needed', title: 'Apply yourself', test: (e) => e.id === 'b' }],
+    figure: (e) => (e.id === 'b' ? ['$100', 'up to'] : null),
+  });
+  try {
+    const html = page([{ ...good, id: 'a' }, { ...good, id: 'b' }]);
+    assert.ok(html.indexOf('id="b"') < html.indexOf('id="a"'));
+    assert.match(html, /data-order="value" aria-pressed="true"/);
+    assert.match(html, /data-flag="easy"/);
+    assert.match(html, /data-easy="1" data-value="100"/);
+    assert.match(html, /<span class="g"><b>\$100<\/b><small>up to<\/small><\/span>/);
+    assert.ok(!html.includes('data-order="rising"'));
+  } finally {
+    for (const [key, value] of Object.entries(before)) if (value) KIND[key] = value; else delete KIND[key];
+  }
+});
+
+// For the tests of a list without its own orders, whatever this list has.
+const plain = (fn) => {
+  const { orders, toggles } = KIND;
+  delete KIND.orders;
+  delete KIND.toggles;
+  try { fn(); } finally {
+    if (orders) KIND.orders = orders;
+    if (toggles) KIND.toggles = toggles;
+  }
+};
+
+test('a list can have its own filters', () => {
+  const before = KIND.selects;
+  KIND.selects = [{ id: 'company', label: 'Company', of: (e) => (e.id === 'a' ? ['Acme', 'Bolt'] : ['Core']) }];
+  try {
+    const html = page([{ ...good, id: 'a' }, { ...good, id: 'b' }]);
+    assert.match(html, /<select data-own id="company" class="pill" aria-label="Company"><option value="">Company: any<\/option><option value="Acme">/);
+    assert.match(html, /data-company="Acme\|Bolt"/);
+  } finally {
+    if (before) KIND.selects = before; else delete KIND.selects;
+  }
+});
+
+test('without numbers there is no control that would change nothing', () => plain(() => {
   const html = page([good].map((e) => ({ ...e, id: 'good' })));
   for (const control of ['data-period', 'data-order="stars"', 'data-flag', 'id="stars"', 'id="lang"']) assert.ok(!html.includes(control), control);
   assert.ok(html.includes('data-order="name"'));
-});
+}));
